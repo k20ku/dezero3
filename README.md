@@ -52,7 +52,7 @@ You can run specific script file (i.e. `main.py`) on the REPL.
 
 ### Jupyter Lab
 
-```
+```bash
 uv run --with jupyter jupyter lab
 ```
 

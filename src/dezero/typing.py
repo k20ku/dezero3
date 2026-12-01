@@ -13,3 +13,5 @@ AnyShape: TypeAlias = tuple[Any, ...]
 
 # Anything that can be coerced to a shape tuple
 ShapeLike: TypeAlias = SupportsIndex | Sequence[SupportsIndex]
+
+Sizes: TypeAlias = Sequence[int]

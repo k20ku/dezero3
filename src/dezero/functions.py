@@ -291,3 +291,20 @@ class Softmax(Function):
 
 def softmax(x, axis=1):
     return Softmax(axis=axis)(x)
+
+def silu(x):
+    return x * sigmoid(x)
+
+class ReLU(Function):
+    def forward(self, x):
+        y = xp.maximum(x, 0.0)
+        return y
+    def backward(self, gy: Variable):
+        x, = self.inputs
+        mask = x.data > 0
+        gx = gy * mask
+        return gx
+
+def relu(x):
+    return ReLU()(x)
+

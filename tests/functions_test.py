@@ -257,3 +257,9 @@ def test_get_item_grad(gy, slices, in_shape):
 )
 def test_softmax(x, axis):
     gradient_check(F.softmax, x, axis)
+
+
+def test_relu():
+    rtol = 1e-4
+    data = np.array([-5.0, -2.0, 2 * rtol, 1.0, 3.0])
+    gradient_check(F.relu, data, rtol=rtol)

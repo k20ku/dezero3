@@ -144,6 +144,60 @@ def _numerical_grad_nd_5pstencil(
 def dn(
     f: Callable[..., Variable], x: Variable, *args: Any, n: int = 1, **kwargs: Any
 ) -> Variable:
+    """Compute the n-th order derivative of a function at a given point.
+
+    The function ``f`` is evaluated at ``x``, and backpropagation is applied
+    repeatedly with ``create_graph=True`` so that the gradient itself remains
+    differentiable. After ``n`` backward passes, the n-th derivative of
+    ``f`` with respect to ``x`` is returned.
+
+    Args:
+        f: A differentiable function that takes a ``Variable`` as its first
+            argument and returns a ``Variable``.
+        x: The input ``Variable`` at which the derivative is evaluated.
+        *args: Additional positional arguments passed to ``f``.
+        n: The order of the derivative. Must be a positive integer to
+            compute a derivative. Defaults to 1.
+        **kwargs: Additional keyword arguments passed to ``f``.
+
+    Returns:
+        A ``Variable`` holding the n-th derivative of ``f`` at ``x``.
+        If the derivative is not connected to ``x`` (for example, ``f`` is
+        constant or becomes constant after differentiation), a zero-filled
+        ``Variable`` with the same shape as ``x`` is returned. If ``n <= 0``,
+        ``x`` itself is returned.
+
+    Note:
+        This function has side effects on ``x``: ``x.grad`` is overwritten
+        during the computation, and after the call it holds the n-th
+        derivative. Call ``x.cleargrad()`` before reusing ``x`` in another
+        computation.
+
+    Example:
+        Differentiate :math:`y = x^4 - 2x^2` at :math:`x = 2`.
+
+        >>> import numpy as np
+        >>> def f(x):
+        ...     return x ** 4 - 2 * x ** 2
+        >>> x = Variable(np.array(2.0))
+        >>> dn(f, x, n=1).data  # 4x^3 - 4x
+        24.0
+        >>> x.cleargrad()
+        >>> dn(f, x, n=2).data  # 12x^2 - 4
+        44.0
+        >>> x.cleargrad()
+        >>> dn(f, x, n=3).data  # 24x
+        48.0
+
+        Extra arguments are forwarded to ``f``:
+
+        >>> def g(x, a, b=0.0):
+        ...     return a * x ** 2 + b
+        >>> x = Variable(np.array(3.0))
+        >>> dn(g, x, 5.0, n=2, b=1.0).data  # 2a
+        10.0
+    """
+
     y = f(x, *args, **kwargs)
     y.name = "y"
     if n <= 0:

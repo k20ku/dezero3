@@ -43,8 +43,10 @@ def asarray(x: Any, dtype=None) -> NDArray:
             x: NDArray = xp.asarray_chkfinite(x)
     except ValueError:
         raise ValueError("array must not contain infs or NaNs")
-    if not xp.issubdtype(x.dtype, np.number):
-        raise TypeError(f"{x.dtype} is not allowed. Subclass of {np.number} allowed.")
+    if not xp.issubdtype(x.dtype, xp.number) and not xp.issubdtype(x.dtype, xp.bool):
+        raise TypeError(
+            f"{x.dtype} is not allowed. Subclass of {xp.number} or {np.bool} allowed."
+        )
     return x.astype(dtype, copy=False)
 
 

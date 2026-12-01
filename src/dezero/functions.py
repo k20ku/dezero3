@@ -273,3 +273,21 @@ class GetItemGrad(Function):
 
     def backward(self, ggx):
         return get_item(ggx, self.slices)
+
+class Softmax(Function):
+    def __init__(self, axis=1):
+        self.axis = axis
+    def forward(self, x: NDArray):
+        y = x - x.max(axis=self.axis, keepdims=True)
+        xp.exp(y, out=y)
+        y /= xp.sum(y, axis=self.axis, keepdims=True)
+        return y
+    def backward(self, gy: Variable):
+        y, = self.outputs
+        y = y()
+        gx = gy * y
+        gx = gx - y * gx.sum(axis=self.axis, keepdims=True)
+        return gx
+
+def softmax(x, axis=1):
+    return Softmax(axis=axis)(x)

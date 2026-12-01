@@ -1,6 +1,5 @@
 import heapq
 import os
-from collections.abc import Mapping
 from pathlib import Path, PurePath
 from typing import Unpack
 

@@ -6,7 +6,7 @@ kernel: ## install ipython kernel
 	uv run ipython kernel install --user --env VIRTUAL_ENV $(CURDIR)/.venv --name=dezero
 
 lab: ## jupyter lab
-	uv run --with jupyter jupyter lab
+	uv run jupyter lab
 
 test: ## test all
 	uv run pytest

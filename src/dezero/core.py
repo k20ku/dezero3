@@ -10,7 +10,9 @@ from typing import Any, SupportsIndex, overload, override
 
 import numpy as np
 
-from dezero.typing import NDArray, Shape, ShapeLike, xp
+from dezero.typing import NDArray, Shape, ShapeLike, ndarray, xp
+
+type VariableLike = Variable | ndarray
 
 
 class Config:
@@ -98,11 +100,11 @@ class Variable:
     def __init__(self, data: Any, name: str | None = None, dtype=None):
         self.data: NDArray = asarray(data, dtype=dtype)
         self.grad: Variable | None = None
-        self.creator: "Function | None" = None
+        self.creator: Function | None = None
         self.generation: int = 0
         self.name: str | None = name
 
-    def set_creater(self, func: "Function | None"):
+    def set_creater(self, func: Function | None):
         self.creator = func
         # creator's successer variable (this) is new generation
         self.generation = func.generation + 1 if func is not None else 0
@@ -118,20 +120,20 @@ class Variable:
             return
         # func priority queue (never contain None!)
         # (generation, count, Function)
-        funcs: list[tuple[int, int, "Function"]] = []
+        funcs: list[tuple[int, int, Function]] = []
         # 二重登録を防ぐため
         seen_funcs = set["Function"]()
         counter = count()  # to avoid heapq starting to compare Function and Function
         # when both two Functions are of the generation.
 
-        def push_func(f: "Function"):
+        def push_func(f: Function):
             # avoid repeated backward
-            if not f in seen_funcs:
+            if f not in seen_funcs:
                 # set -generation as a key and value is f
                 heapq.heappush(funcs, (-f.generation, next(counter), f))
                 seen_funcs.add(f)
 
-        def pop_func() -> "Function":
+        def pop_func() -> Function:
             # heappop pops smallest key element with O(log(n)) time.
             # We registered function's key as -f.generation,
             # so we can retrive a function with smallest -generation i.e. maximum generation
@@ -142,7 +144,7 @@ class Variable:
         while funcs:
             f = pop_func()
 
-            def gen_outputs_grad(f: "Function") -> Generator[Variable]:
+            def gen_outputs_grad(f: Function) -> Generator[Variable]:
                 for output in f.outputs:
                     output = output()
                     if output is None:
@@ -291,7 +293,7 @@ def variable(x: Any, name=None, dtype=None) -> Variable:
     return Variable(x, name, dtype)
 
 
-def as_variable(obj: Any, name=None, dtype=None) -> Variable:
+def as_variable(obj: Any, name: str | None = None, dtype=None) -> Variable:
     if isinstance(obj, Variable):
         if name is not None and obj.name is None:
             obj.name = name

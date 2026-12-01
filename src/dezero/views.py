@@ -1,7 +1,7 @@
 from collections.abc import Mapping
+from typing import TypedDict, Unpack
 
 Attrs = Mapping[str, str]
-from typing import TypedDict, Unpack
 
 
 class GraphAttrs(TypedDict, total=False):

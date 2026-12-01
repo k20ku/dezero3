@@ -6,11 +6,10 @@ from tqdm import tqdm
 
 import dezero.functions as F
 import dezero.layers as L
-import dezero.views as vue
-from dezero import Variable
+import dezero.models as M
 
 
-class TwoLayerNet(L.Model):
+class TwoLayerNet(M.Model):
     def __init__(self, hidden_size: int, out_size: int):
         super().__init__()
         self.l1 = L.Linear(hidden_size)
@@ -45,9 +44,6 @@ def train():
 
     Algorithm 2 Adam with L2 regularization and Adam with decoupled weight decay (AdamW)
     """
-    # setup hyper params
-    α, β1, β2, ϵ = 0.001, 0.9, 0.999, 1e-8
-    λ = 1e-3 # weight_decay
     max_lr = 6e-4
     warmup_iters = 100
     max_iters = 10000

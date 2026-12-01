@@ -1,6 +1,3 @@
-from pathlib import Path
-
-import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -30,6 +27,6 @@ def main():
     plt.legend(loc="lower right")
     plt.show()
 
+
 if __name__ == "__main__":
     main()
-    

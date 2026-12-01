@@ -10,16 +10,19 @@ from typing import Any, SupportsIndex, overload, override
 
 import numpy as np
 
-from dezero.typing import NDArray, Shape, ShapeLike, dtype64, xp
+from dezero.typing import NDArray, Shape, ShapeLike, ndarray, xp
+
+type VariableLike = Variable | ndarray
 
 
 class Config:
     enable_backprop = True
     detect_anomaly = False
+    default_dtype = xp.float32
 
 
 # Helper
-def asarray(x: Any, dtype=dtype64) -> NDArray:
+def asarray(x: Any, dtype=None) -> NDArray:
     """
     Args:
         x: A value tranformed into NDArray. This does not create new NDArray if x is NDArray or Variable
@@ -30,7 +33,11 @@ def asarray(x: Any, dtype=dtype64) -> NDArray:
         TypeError: x's dtype is not subtype of xp.number
     """
     if isinstance(x, Variable):
-        return x.data.astype(dtype=dtype)
+        x = x.data
+    if dtype is None:
+        dtype = (
+            x.dtype if isinstance(x, (xp.ndarray, xp.generic)) else Config.default_dtype
+        )
     try:
         if not Config.detect_anomaly:
             x: NDArray = xp.asarray(x)
@@ -38,9 +45,11 @@ def asarray(x: Any, dtype=dtype64) -> NDArray:
             x: NDArray = xp.asarray_chkfinite(x)
     except ValueError:
         raise ValueError("array must not contain infs or NaNs")
-    if not xp.issubdtype(x.dtype, np.number):
-        raise TypeError(f"{x.dtype} is not allowed. Subclass of {np.number} allowed.")
-    return xp.astype(x, dtype)
+    if not xp.issubdtype(x.dtype, xp.number) and not xp.issubdtype(x.dtype, xp.bool):
+        raise TypeError(
+            f"{x.dtype} is not allowed. Subclass of {xp.number} or {np.bool} allowed."
+        )
+    return x.astype(dtype, copy=False)
 
 
 def to_str(obj) -> str:
@@ -88,14 +97,14 @@ class Variable:
     # calls not the operator overriden by the NDArray but Variable.
     __array_priority__: int = 200
 
-    def __init__(self, data: Any, name: str | None = None):
-        self.data: NDArray = asarray(data)
+    def __init__(self, data: Any, name: str | None = None, dtype=None):
+        self.data: NDArray = asarray(data, dtype=dtype)
         self.grad: Variable | None = None
-        self.creator: "Function | None" = None
+        self.creator: Function | None = None
         self.generation: int = 0
         self.name: str | None = name
 
-    def set_creater(self, func: "Function | None"):
+    def set_creater(self, func: Function | None):
         self.creator = func
         # creator's successer variable (this) is new generation
         self.generation = func.generation + 1 if func is not None else 0
@@ -104,27 +113,27 @@ class Variable:
         # Complexity should exist somewhere. Choose where.
         # Hence, choose here.
         if self.grad is None:
-            self.grad = as_variable(xp.ones_like(self.data))
+            self.grad = as_variable(xp.ones_like(self.data, dtype=Config.default_dtype))
         # graph contains only one Variable node
         # creator
         if self.creator is None:
             return
         # func priority queue (never contain None!)
         # (generation, count, Function)
-        funcs: list[tuple[int, int, "Function"]] = []
+        funcs: list[tuple[int, int, Function]] = []
         # 二重登録を防ぐため
         seen_funcs = set["Function"]()
         counter = count()  # to avoid heapq starting to compare Function and Function
         # when both two Functions are of the generation.
 
-        def push_func(f: "Function"):
+        def push_func(f: Function):
             # avoid repeated backward
-            if not f in seen_funcs:
+            if f not in seen_funcs:
                 # set -generation as a key and value is f
                 heapq.heappush(funcs, (-f.generation, next(counter), f))
                 seen_funcs.add(f)
 
-        def pop_func() -> "Function":
+        def pop_func() -> Function:
             # heappop pops smallest key element with O(log(n)) time.
             # We registered function's key as -f.generation,
             # so we can retrive a function with smallest -generation i.e. maximum generation
@@ -135,7 +144,7 @@ class Variable:
         while funcs:
             f = pop_func()
 
-            def gen_outputs_grad(f: "Function") -> Generator[Variable]:
+            def gen_outputs_grad(f: Function) -> Generator[Variable]:
                 for output in f.outputs:
                     output = output()
                     if output is None:
@@ -240,6 +249,11 @@ class Variable:
     def __pow__(self, c: Any):
         return pow(self, c)
 
+    def __getitem__(self, slices):
+        from dezero.functions import get_item
+
+        return get_item(self, slices)
+
     @overload
     def reshape(self, shape: ShapeLike | None, /) -> Variable: ...
     @overload
@@ -275,8 +289,28 @@ class Variable:
         return F.sum(self, axis, keepdims)
 
 
-def variable(x: Any, name=None) -> Variable:
-    return Variable(x, name)
+def variable(x: Any, name=None, dtype=None) -> Variable:
+    return Variable(x, name, dtype)
+
+
+def as_variable(obj: Any, name: str | None = None, dtype=None) -> Variable:
+    if isinstance(obj, Variable):
+        if name is not None and obj.name is None:
+            obj.name = name
+        return obj
+    return Variable(obj, name=name, dtype=dtype)
+
+
+def as_variables(*objs: Any, dtype=None) -> Generator[Variable]:
+    """
+    Cautious:
+        Be careful when passing a `Generator` around using `*args`;
+        since `Generator` is single-use,
+        they get consumed, which can lead to unintended bugs.
+        Get generators consumed by `tuple(generator)` to use with `*args`.
+    """
+    for obj in objs:
+        yield as_variable(obj, dtype=dtype)
 
 
 # Abstract Function
@@ -310,6 +344,7 @@ class Function(ABC):
 
         if not isinstance(ys, tuple):
             ys = (ys,)
+
         outputs: tuple[Variable, ...] = tuple(as_variables(*ys))
 
         # processes for backprop
@@ -342,24 +377,6 @@ class Function(ABC):
     """
 
     def backward(self, gy) -> Any: ...
-
-
-def as_variable(obj: Any) -> Variable:
-    if isinstance(obj, Variable):
-        return obj
-    return Variable(obj)
-
-
-def as_variables(*objs: Any) -> Generator[Variable]:
-    """
-    Cautious:
-        Be careful when passing a `Generator` around using `*args`;
-        since `Generator` is single-use,
-        they get consumed, which can lead to unintended bugs.
-        Get generators consumed by `tuple(generator)` to use with `*args`.
-    """
-    for obj in objs:
-        yield as_variable(obj)
 
 
 # Concrete Functions

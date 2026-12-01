@@ -1,8 +1,6 @@
-from typing import overload
-
 import dezero.core as dc
 import dezero.utils.array as darray
-from dezero.core import Function, Variable
+from dezero.core import Config, Function, Variable
 from dezero.typing import NDArray, Shape, ShapeLike, xp
 
 Exp = dc.Exp
@@ -193,7 +191,7 @@ class MeanSquaredError(Function):
         diff = x0 - x1
         gy = broadcast_to(gy, diff.shape)
         N = len(diff) if diff.ndim > 0 else 1
-        gx0 = gy * diff * (2.0 / N)
+        gx0 = gy * diff * (2 / N)
         gx1 = -gx0
         if x0.shape != x1.shape:
             gx0 = sum_to(gx0, x0.shape)
@@ -243,3 +241,70 @@ class Sigmoid(Function):
 
 def sigmoid(x) -> Variable:
     return Sigmoid()(x)
+
+
+class GetItem(Function):
+    def __init__(self, slices):
+        self.slices = slices
+
+    def forward(self, x: NDArray):
+        y = x[self.slices]
+        return y
+
+    def backward(self, gy):
+        (x,) = self.inputs
+        get_item_grad = GetItemGrad(self.slices, x.shape)
+        return get_item_grad(gy)
+
+
+def get_item(x, slices) -> Variable:
+    return GetItem(slices)(x)
+
+
+class GetItemGrad(Function):
+    def __init__(self, slices, in_shape: Shape):
+        self.slices = slices
+        self.in_shape = in_shape
+
+    def forward(self, gy):
+        gx = xp.zeros(self.in_shape, dtype=Config.default_dtype)
+        xp.add.at(gx, self.slices, gy)
+        return gx
+
+    def backward(self, ggx):
+        return get_item(ggx, self.slices)
+
+class Softmax(Function):
+    def __init__(self, axis=1):
+        self.axis = axis
+    def forward(self, x: NDArray):
+        y = x - x.max(axis=self.axis, keepdims=True)
+        xp.exp(y, out=y)
+        y /= xp.sum(y, axis=self.axis, keepdims=True)
+        return y
+    def backward(self, gy: Variable):
+        y, = self.outputs
+        y = y()
+        gx = gy * y
+        gx = gx - y * gx.sum(axis=self.axis, keepdims=True)
+        return gx
+
+def softmax(x, axis=1):
+    return Softmax(axis=axis)(x)
+
+def silu(x):
+    return x * sigmoid(x)
+
+class ReLU(Function):
+    def forward(self, x):
+        y = xp.maximum(x, 0.0)
+        return y
+    def backward(self, gy: Variable):
+        x, = self.inputs
+        mask = x.data > 0
+        gx = gy * mask
+        return gx
+
+def relu(x):
+    return ReLU()(x)
+

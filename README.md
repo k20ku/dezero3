@@ -52,7 +52,7 @@ You can run specific script file (i.e. `main.py`) on the REPL.
 
 ### Jupyter Lab
 
-```
+```bash
 uv run --with jupyter jupyter lab
 ```
 
@@ -111,10 +111,14 @@ Implemented are
     ![goldstein-price function](./resources/goldstein_price.svg)
 - broadcasting, sum, matrix multiplication
 - Two-Layers model
+- Default `dtype` to `float32`
+    ![two-layer net](./resources/two-layers.svg)
+- `Variable`'s `__getitem__` override. `x = Variable(np.random.randn(10).astype(np.float32)); x[-1]`
+- Softmax function
+- Multi-Layer Perceptron
 
 In implementation,
 
-- Softmax
 - NNW usage
 - Conv2d, Attention
 

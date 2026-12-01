@@ -54,3 +54,6 @@ DARK: GraphAttrs = {
         "color": "#89b4fa",
     },
 }
+
+# Catppuccin Mocha palette with Left to Right
+DARKLR = with_attrs(theme=DARK, graph_attr={"rankdir": "LR"})

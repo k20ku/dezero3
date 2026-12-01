@@ -5,6 +5,7 @@ from typing import Unpack
 
 import dezero.functions as F
 import dezero.layers as L
+from dezero import views
 from dezero.core import Variable
 from dezero.typing import Sizes
 from dezero.utils.graph import render

@@ -5,15 +5,14 @@ import numpy as np
 from tqdm import tqdm
 
 import dezero.functions as F
-import dezero.layers as L
-import dezero.models as M
+from dezero import nn
 
 
-class TwoLayerNet(M.Model):
+class TwoLayerNet(nn.Module):
     def __init__(self, hidden_size: int, out_size: int):
         super().__init__()
-        self.l1 = L.Linear(hidden_size)
-        self.l2 = L.Linear(out_size)
+        self.l1 = nn.Linear(hidden_size)
+        self.l2 = nn.Linear(out_size)
 
     def forward(self, x):
         y = F.sigmoid(self.l1(x))

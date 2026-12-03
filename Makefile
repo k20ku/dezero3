@@ -3,16 +3,16 @@
 
 kernel: ## install ipython kernel
 	uv add --dev ipykernel
-	uv run ipython kernel install --user --env VIRTUAL_ENV $(CURDIR)/.venv --name=dezero
+	uv run --dev ipython kernel install --user --env VIRTUAL_ENV $(CURDIR)/.venv --name=dezero
 
 lab: ## jupyter lab
-	uv run jupyter lab
+	uv run --dev jupyter lab
 
 test: ## test all
-	uv run pytest
+	uv run --dev pytest
 
 lint: ## lint
-	uv run ruff check .
+	uv run --dev ruff check .
 
 .PHONY: help 
 help: ## Show options

@@ -9,13 +9,10 @@ from dezero.core import (
     using_config,
     variable,
 )
-from dezero.models import MLP, Model
 from dezero.typing import NDArray, Shape, ShapeLike, ndarray, xp
 
 __all__ = [
-    "MLP",
     "Function",
-    "Model",
     "NDArray",
     "Parameter",
     "Shape",

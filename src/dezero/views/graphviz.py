@@ -6,7 +6,8 @@ from typing import Unpack
 import graphviz
 
 from dezero.core import Function, Variable
-from dezero.views import (
+
+from .attrs import (
     EDGE_DEFAULT,
     FUNC_DEFAULT,
     GRAPH_DEFAULT,

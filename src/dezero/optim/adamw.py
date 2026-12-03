@@ -40,7 +40,7 @@ class AdamW(Optimizer):
                 m *= b1
                 m += (1 - b1) * param.grad.data
                 v *= b2
-                v += (1 - b2) * param.grad * param.grad.data
+                v += (1 - b2) * param.grad.data**2
 
                 # Bias correction.
                 m_hat = m / (1 - b1**t)

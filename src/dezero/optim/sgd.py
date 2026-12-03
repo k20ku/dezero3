@@ -10,10 +10,10 @@ class SGD(Optimizer):
 
     def step(self):
         for group in self.param_groups:
+            lr: float = group["lr"]
             for param in group["params"]:
                 param = cast(dezero.Parameter, param)
                 if param.grad is None:
                     continue
                 grad = param.grad.data
-                lr: float = group["lr"]
                 param.data -= lr * grad

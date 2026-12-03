@@ -6,7 +6,8 @@ from tqdm import tqdm
 
 import dezero.functions as F
 from dezero import nn
-from dezero.optim.lr_scheduler import get_d2z_lr
+from dezero.optim import AdamW
+from dezero.optim.lr_scheduler import d2z_lr
 
 
 class TwoLayerNet(nn.Module):
@@ -40,17 +41,18 @@ def train():
 
     model = TwoLayerNet(hidden_size=hidden_size, out_size=1)
     x, y = generate_dataset()
+    opt = AdamW(model.params())
     losses = []
     for i in tqdm(range(max_iters), "learning two layers..."):
+        lr = d2z_lr(i, max_lr, warmup_iters, max_iters)
+        for group in opt.param_groups:
+            group["lr"] = lr
+
         y_pred = model(x)
         loss = F.mean_squared_error(y, y_pred)
-        model.cleargrads()
         loss.backward()
-
-        for p in model.params():
-            lr = get_d2z_lr(i, max_lr, warmup_iters, max_iters)
-            p.data -=  lr * p.grad.data
-
+        opt.step()
+        opt.cleargrads()
         losses.append(float(loss.data.squeeze()))
 
     plt.plot(range(max_iters), losses)
@@ -58,6 +60,7 @@ def train():
     path = Path.home()/"Downloads"/"loss.png"
     plt.savefig(path)
     print(path)
+    plt.show()
 
 if __name__ == "__main__":
     train()

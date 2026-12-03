@@ -43,8 +43,8 @@ class Layer(ABC):
     def __call__(self, *inputs: VariableLike):
         """Applies the layer to the given inputs.
 
-        Inputs are converted to ``Variable`` objects, passed to ``forward``,
-        and weak references to the inputs and outputs are stored.
+        Inputs are converted to ``Variable`` objects, passed to ``forward``.
+        Inputs to and Outputs from ``forward`` are stored as weak references.
 
         Args:
             *inputs: Input variables or arrays.
@@ -79,7 +79,6 @@ class Layer(ABC):
         Returns:
             The output variable(s) of the layer.
         """
-        ...
 
     def params(self) -> Generator[Parameter]:
         """Yields all parameters of this layer, including those of sub-layers.

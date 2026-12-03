@@ -10,7 +10,7 @@ from dezero.core import (
     variable,
 )
 from dezero.models import MLP, Model
-from dezero.typing import NDArray, Shape, ShapeLike, xp
+from dezero.typing import NDArray, Shape, ShapeLike, ndarray, xp
 
 __all__ = [
     "MLP",
@@ -24,6 +24,7 @@ __all__ = [
     "as_variable",
     "as_variables",
     "asarray",
+    "ndarray",
     "no_grad",
     "using_config",
     "variable",

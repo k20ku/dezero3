@@ -1,3 +1,5 @@
+import numpy as np
+
 import dezero.core as dc
 import dezero.utils.array as darray
 from dezero.core import Config, Function, Variable
@@ -274,37 +276,95 @@ class GetItemGrad(Function):
     def backward(self, ggx):
         return get_item(ggx, self.slices)
 
+
 class Softmax(Function):
     def __init__(self, axis=1):
         self.axis = axis
+
     def forward(self, x: NDArray):
         y = x - x.max(axis=self.axis, keepdims=True)
         xp.exp(y, out=y)
         y /= xp.sum(y, axis=self.axis, keepdims=True)
         return y
+
     def backward(self, gy: Variable):
-        y, = self.outputs
+        (y,) = self.outputs
         y = y()
         gx = gy * y
         gx = gx - y * gx.sum(axis=self.axis, keepdims=True)
         return gx
 
+
 def softmax(x, axis=1):
     return Softmax(axis=axis)(x)
 
+
 def silu(x):
     return x * sigmoid(x)
+
 
 class ReLU(Function):
     def forward(self, x):
         y = xp.maximum(x, 0.0)
         return y
+
     def backward(self, gy: Variable):
-        x, = self.inputs
+        (x,) = self.inputs
         mask = x.data > 0
         gx = gy * mask
         return gx
 
+
 def relu(x):
     return ReLU()(x)
 
+
+def logsumexp_array(x: NDArray, axis: int | None = 1) -> NDArray:
+    r"""
+
+    `logsumexp` = :math:`\log(\sum\exp(\bold{x}))`
+    .. math:
+        m = \max(\bold{x}) \
+        y = m + \log(\sum\exp(\bold{x}-m))
+    """
+    # xp = backend.get_array_module(x)
+    m = x.max(axis=axis, keepdims=True)
+    x = x - m
+    xp.exp(x, out=x)  # > eps
+    x = x.sum(axis=axis, keepdims=True)  # > eps
+    # x > eps
+    xp.log(x, out=x)
+    m += x
+    return m
+
+
+class SoftmaxCrossEntropy(Function):
+    def forward(self, x: NDArray, t: NDArray):  # type: ignore[override]
+        """
+        Args:
+            x
+            t (integer class label): admit only iterable int, soft target is not supported
+        """
+        N = x.shape[0]
+        # log(sum(exp(x)))
+        t = t.ravel()
+        log_sm = logsumexp_array(x, axis=1)
+        log_p = x - log_sm
+        log_p = log_p[np.arange(N), t]
+        y = -log_p.sum() / np.float32(N)
+        return y
+
+    def backward(self, gy: Variable):
+        x, t = self.inputs
+        N, C = x.shape
+
+        gy *= 1 / N
+        y = softmax(x)
+        # convert to one-hot
+        t_onehot = np.eye(C, dtype=t.dtype)[t.data]
+        y = (y - t_onehot) * gy
+        return y
+
+
+def softmax_cross_entropy(x, t) -> Variable:
+    return SoftmaxCrossEntropy()(x, t)

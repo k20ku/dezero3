@@ -33,16 +33,19 @@ class AdamW(Optimizer):
                 t = state["step"]
                 m, v = state["exp_avg"], state["exp_avg_sq"]
 
-                # Decoupled weight decay (the "W" in AdamW).
+                grad = param.grad.data
                 param.data *= 1.0 - lr * wd
 
-                # v_t depends on v_{t-1}, so update the stored buffer in place.
                 m *= b1
-                m += (1 - b1) * param.grad.data
+                m += (1 - b1) * grad
                 v *= b2
-                v += (1 - b2) * param.grad.data**2
+                v += (1 - b2) * grad**2
 
-                # Bias correction.
-                m_hat = m / (1 - b1**t)
-                v_hat = v / (1 - b2**t)
-                param.data -= lr * m_hat / (xp.sqrt(v_hat) + eps)
+                # Fold bias corrections into scalars to avoid temporary arrays.
+                # xp.sqrt(v_hat) = xp.sqrt(v / (1 - b2**t)) = xp.sqrt(v)/(1-b2**t)**0.5
+                # v -> / -> xp.sqrt duplicates numpy operation
+                step_size = lr / (1 - b1**t)
+                denom = xp.sqrt(v)
+                denom /= (1 - b2**t) ** 0.5
+                denom += eps
+                param.data -= step_size * m / denom

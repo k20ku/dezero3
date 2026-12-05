@@ -4,7 +4,7 @@ import contextlib
 import heapq
 import weakref
 from abc import ABC
-from collections.abc import Generator, Sequence
+from collections.abc import Generator, Iterable, Sequence
 from itertools import count
 from typing import Any, SupportsIndex, overload, override
 
@@ -331,8 +331,8 @@ class Function(ABC):
         backward: Variables -> Variable
     """
 
-    inputs: tuple[Variable, ...]
-    outputs: tuple[weakref.ReferenceType[Variable], ...]
+    inputs: list[Variable]
+    outputs: list[weakref.ReferenceType[Variable]]
     generation: int
 
     def __call__(self, *inputs: Variable | NDArray):
@@ -346,14 +346,14 @@ class Function(ABC):
         Intentionally weakly typed because its return type depends on the runtime subclass implementation.
         Public APIs recover precise types with cast or wrapper functions.
         """
-        inputs = tuple(as_variable(input) for input in inputs)
-        xs = tuple(input.data for input in inputs)
+        inputs: Iterable[Variable] = [x if isinstance(x, Variable) else Variable(x) for x in inputs]
+        xs = [input.data for input in inputs]
         ys = self.forward(*xs)
 
         if not isinstance(ys, tuple):
             ys = (ys,)
 
-        outputs: tuple[Variable, ...] = tuple(as_variables(*ys))
+        outputs: list[Variable] = [Variable(y) for y in ys]
 
         # processes for backprop
         if Config.enable_backprop:
@@ -364,9 +364,9 @@ class Function(ABC):
                 output.set_creater(self)
 
             self.inputs = inputs  # memorize input variable for backprop
-            self.outputs = tuple(
+            self.outputs = [
                 weakref.ref(output) for output in outputs
-            )  # momorize output variable
+                ]  # momorize output variable
 
         if len(outputs) == 0:
             raise AssertionError("Expected code to be unreachable")

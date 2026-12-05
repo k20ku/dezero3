@@ -34,6 +34,13 @@ def asarray(x: Any, dtype=None) -> NDArray:
     """
     if isinstance(x, Variable):
         x = x.data
+    if (
+        not Config.detect_anomaly
+        and isinstance(x, xp.ndarray)
+        and (dtype is None or x.dtype == dtype)
+        and x.dtype.kind in "fiucb"
+    ):
+        return x
     if dtype is None:
         dtype = (
             x.dtype if isinstance(x, (xp.ndarray, xp.generic)) else Config.default_dtype
@@ -85,6 +92,18 @@ def no_grad():
     ```
     """
     return using_config("enable_backprop", False)
+
+
+def gen_outputs_grad(f: Function) -> Generator[Variable]:
+    for output in f.outputs:
+        output = output()
+        if output is None:
+            raise AssertionError("Function output should not contain None")
+        if output.grad is None:
+            raise AssertionError(
+                "Function outputs should not contain None grad when backwarding"
+            )
+        yield output.grad
 
 
 # Variable
@@ -143,17 +162,6 @@ class Variable:
         push_func(self.creator)
         while funcs:
             f = pop_func()
-
-            def gen_outputs_grad(f: Function) -> Generator[Variable]:
-                for output in f.outputs:
-                    output = output()
-                    if output is None:
-                        raise AssertionError("Function output should not contain None")
-                    if output.grad is None:
-                        raise AssertionError(
-                            "Function outputs should not contain None grad when backwarding"
-                        )
-                    yield output.grad
 
             gys = tuple(gen_outputs_grad(f))
             # backward and x.grad + gx create graph.
@@ -338,7 +346,7 @@ class Function(ABC):
         Intentionally weakly typed because its return type depends on the runtime subclass implementation.
         Public APIs recover precise types with cast or wrapper functions.
         """
-        inputs = tuple(as_variables(*inputs))
+        inputs = tuple(as_variable(input) for input in inputs)
         xs = tuple(input.data for input in inputs)
         ys = self.forward(*xs)
 
@@ -505,26 +513,22 @@ def exp(x: Variable) -> Variable:
 
 
 def add(x0: Variable, x1: Any) -> Variable:
-    _x1 = as_variable(x1)
-    return Add()(x0, _x1)
+    return Add()(x0, x1)
 
 
 def sub(x0: Variable, x1: Any) -> Variable:
-    _x1 = as_variable(x1)
-    return Sub()(x0, _x1)
+    return Sub()(x0, x1)
 
 
 def rsub(x0: Variable, x1: Any) -> Variable:
     """
     rsub(x, y) = y - x
     """
-    _x1 = as_variable(x1)
-    return Sub()(_x1, x0)
+    return Sub()(x1, x0)
 
 
 def mul(x0: Variable, x1: Any) -> Variable:
-    _x1 = as_variable(x1)
-    return Mul()(x0, _x1)
+    return Mul()(x0, x1)
 
 
 def neg(x: Variable) -> Variable:
@@ -532,13 +536,11 @@ def neg(x: Variable) -> Variable:
 
 
 def div(x0: Variable, x1: Any) -> Variable:
-    _x1 = as_variable(x1)
-    return Div()(x0, _x1)
+    return Div()(x0, x1)
 
 
 def rdiv(x0: Variable, x1: Any) -> Variable:
-    _x1 = as_variable(x1)
-    return Div()(_x1, x0)
+    return Div()(x1, x0)
 
 
 def pow(x: Variable, c: Any) -> Variable:

@@ -227,9 +227,13 @@ def linear(x, W, b=None) -> Variable:
     return Linear()(x, W, b) if b else Linear()(x, W)
 
 
+def sigmoid_array(x: NDArray) -> NDArray:
+    return 1 / (1 + xp.exp(-x))
+
+
 class Sigmoid(Function):
     def forward(self, x: NDArray):
-        y = 1 / (1 + xp.exp(-x))
+        y = sigmoid_array(x)
         return y
 
     def backward(self, gy: Variable):
@@ -299,10 +303,6 @@ def softmax(x, axis=1):
     return Softmax(axis=axis)(x)
 
 
-def silu(x):
-    return x * sigmoid(x)
-
-
 class ReLU(Function):
     def forward(self, x):
         y = xp.maximum(x, 0.0)
@@ -368,3 +368,33 @@ class SoftmaxCrossEntropy(Function):
 
 def softmax_cross_entropy(x, t) -> Variable:
     return SoftmaxCrossEntropy()(x, t)
+
+
+class SiLU(Function):
+    def forward(self, x: NDArray):
+        self.sig = sigmoid_array(x)
+        return x * self.sig
+
+    def backward(self, gy):
+        # NOTE: This branch relies on the implementation of `Variable.backward`,
+        # which wraps `f.backward(*gys)` in
+        # `using_config("enable_backprop", create_graph)`.
+        # Inside backward, `Config.enable_backprop` therefore acts as a proxy
+        # for `create_graph`. If that mapping changes (e.g. `create_graph` is
+        # stored in a separate Config field), update this condition as well.
+        if not Config.enable_backprop:
+            # No graph is built, so raw ndarray math is safe and fast
+            # create_graph=False: no graph is built, so raw ndarray math is safe
+            x = self.inputs[0].data
+            sig = self.sig
+            return gy * (sig * (1 + x * (1 - sig)))
+        # create_graph=True: keep the path to x via Variable ops
+        # create_graph=True: use Variable ops so the path to x is kept for
+        # double backprop
+        (x,) = self.inputs
+        s = sigmoid(x)
+        return gy * (s * (1 + x * (1 - s)))
+
+
+def silu(x):
+    return SiLU()(x)

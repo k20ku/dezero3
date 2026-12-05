@@ -24,11 +24,15 @@ class MLP(Module):
     layers: list[Linear]
 
     def __init__(
-        self, fc_output_sizes: Sizes, activation: Callable[..., Variable] = F.sigmoid
+        self,
+        in_size: int,
+        fc_output_sizes: Sizes,
+        activation: Callable[..., Variable] = F.sigmoid,
     ):
         """Initializes the MLP.
 
         Args:
+            in_size: Input size of the first full-connected layer.
             fc_output_sizes: Output size of each full-connected layer, in
                 order. The last value is the size of the model output.
             activation: Activation function applied between layers.
@@ -37,10 +41,13 @@ class MLP(Module):
         self.activation = activation
         self.layers: list[Linear] = []
 
+        # Chain layers: each layer's input size is the previous layer's output size
+        prev_size = in_size
         for i, out_size in enumerate(fc_output_sizes):
-            layer = Linear(out_size=out_size)
+            layer = Linear(prev_size, out_size, name=f"l{i}")
             setattr(self, f"l{i}", layer)
             self.layers.append(layer)
+            prev_size = out_size
 
     def forward(self, x: VariableLike):
         """Computes the forward pass of the MLP.

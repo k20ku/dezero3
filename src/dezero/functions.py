@@ -215,6 +215,16 @@ class Linear(Function):
 
     def backward(self, gy: Variable):
         x, W, b = (*self.inputs, None) if len(self.inputs) == 2 else self.inputs
+        # NOTE: Relies on Variable.backward mapping `create_graph` to
+        # `Config.enable_backprop` (same assumption as SiLU.backward).
+        if not Config.enable_backprop:
+            # create_graph=False: no graph is built, so compute on raw ndarrays
+            gx = Variable(gy.data.dot(W.data.T))
+            gW = Variable(x.data.T.dot(gy.data))
+            if b is None:
+                return gx, gW
+            return gx, gW, Variable(darray.sum_to(gy.data, b.shape))
+        # create_graph=True: use Variable ops so double backprop keeps the graph
         gx = matmul(gy, W.T)
         gW = matmul(x.T, gy)
         if b is None:
@@ -224,7 +234,7 @@ class Linear(Function):
 
 
 def linear(x, W, b=None) -> Variable:
-    return Linear()(x, W, b) if b else Linear()(x, W)
+    return Linear()(x, W) if b is None else Linear()(x, W, b)
 
 
 def sigmoid_array(x: NDArray) -> NDArray:

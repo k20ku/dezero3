@@ -5,6 +5,9 @@ import dezero.functions as F
 from dezero.core import Variable
 from dezero.testing import gradient_check
 
+seed = 1945
+rng = np.random.default_rng(seed)
+
 
 def _silu_simple(x: np.ndarray) -> np.ndarray:
     # Reference implementation: x * sigmoid(x)
@@ -15,8 +18,8 @@ def _silu_simple(x: np.ndarray) -> np.ndarray:
     argnames="x",
     argvalues=[
         np.array([-2.0, -0.5, 0.0, 0.5, 2.0]),
-        np.random.randn(3, 4),
-        np.random.randn(2, 3, 4),
+        rng.standard_normal((3, 4)),
+        rng.standard_normal((2, 3, 4)),
     ],
     ids=["1d fixed", "2d random", "3d random"],
 )
@@ -35,9 +38,9 @@ def test_silu_forward_zero():
 @pytest.mark.parametrize(
     argnames="x",
     argvalues=[
-        np.random.randn(3),
-        np.random.randn(3, 4),
-        np.random.randn(2, 3, 4),
+        rng.standard_normal(3),
+        rng.standard_normal((3, 4)),
+        rng.standard_normal((2, 3, 4)),
         # Large magnitudes check numerical stability of the sigmoid
         np.array([-10.0, -5.0, 5.0, 10.0]),
     ],
@@ -51,8 +54,8 @@ def test_silu_backward(x):
 @pytest.mark.parametrize(
     argnames="x",
     argvalues=[
-        np.random.randn(3),
-        np.random.randn(3, 4),
+        rng.standard_normal(3),
+        rng.standard_normal((3, 4)),
     ],
     ids=["1d", "2d"],
 )
@@ -72,14 +75,14 @@ def test_silu_double_backward(x):
     #   f'  = s * (1 + x * (1 - s))
     #   f'' = s * (1 - s) * (2 + x * (1 - 2 * s))
     xd = x.data
-    s = 1.0 / F.sigmoid_array(xd)
+    s = F.sigmoid_array(xd)
     expected = s * (1 - s) * (2 + xd * (1 - 2 * s))
     np.testing.assert_allclose(x.grad.data, expected, rtol=1e-4, atol=1e-6)
 
 
 def test_silu_grad_paths_consistent():
     # Both branches (enable_backprop True/False) must give the same gradient.
-    x_data = np.random.randn(3, 4)
+    x_data = rng.standard_normal((3, 4))
 
     x1 = Variable(x_data)
     F.silu(x1).backward(create_graph=False)

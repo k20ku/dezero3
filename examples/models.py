@@ -28,6 +28,7 @@ def generate_dataset():
     y = np.sin(2 * np.pi * x) + np.random.rand(100, 1)
     return x, y
 
+
 def train():
     """
     Loshchilov, I., & Hutter, F. (2017). Decoupled weight decay regularization. arXiv preprint arXiv:1711.05101.
@@ -57,10 +58,11 @@ def train():
 
     plt.plot(range(max_iters), losses)
     plt.xscale("log")
-    path = Path.home()/"Downloads"/"loss.png"
+    path = Path.home() / "Downloads" / "loss.png"
     plt.savefig(path)
     print(path)
     plt.show()
+
 
 if __name__ == "__main__":
     train()

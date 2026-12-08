@@ -4,7 +4,7 @@ import contextlib
 import heapq
 import weakref
 from abc import ABC
-from collections.abc import Generator, Iterable, Sequence
+from collections.abc import Generator, Sequence
 from itertools import count
 from typing import Any, SupportsIndex, overload, override
 
@@ -94,7 +94,8 @@ def no_grad():
     return using_config("enable_backprop", False)
 
 
-def gen_outputs_grad(f: Function) -> Generator[Variable]:
+def outputs_grad(f: Function) -> list[Variable]:
+    grads: list[Variable] = []
     for output in f.outputs:
         output = output()
         if output is None:
@@ -103,7 +104,9 @@ def gen_outputs_grad(f: Function) -> Generator[Variable]:
             raise AssertionError(
                 "Function outputs should not contain None grad when backwarding"
             )
-        yield output.grad
+        grads.append(output.grad)
+
+    return grads
 
 
 # Variable
@@ -132,7 +135,7 @@ class Variable:
         # Complexity should exist somewhere. Choose where.
         # Hence, choose here.
         if self.grad is None:
-            self.grad = as_variable(xp.ones_like(self.data, dtype=Config.default_dtype))
+            self.grad = Variable(xp.ones_like(self.data, dtype=Config.default_dtype))
         # graph contains only one Variable node
         # creator
         if self.creator is None:
@@ -163,7 +166,7 @@ class Variable:
         while funcs:
             f = pop_func()
 
-            gys = tuple(gen_outputs_grad(f))
+            gys = outputs_grad(f)
             # backward and x.grad + gx create graph.
             with using_config("enable_backprop", create_graph):
                 gxs = f.backward(*gys)
@@ -213,7 +216,8 @@ class Variable:
     @override
     def __repr__(self):
         data_repr = repr(self.data).replace("\n", "\n" + " " * 9)
-        grad_repr = repr(self.grad).replace("\n", "\n" + " " * 9)
+        grad: Variable | None = self.grad
+        grad_repr = object.__repr__(grad) if grad is not None else repr(None)
         fields = []
         for key, val in vars(self).items():
             if key in ("data", "grad"):
@@ -346,7 +350,9 @@ class Function(ABC):
         Intentionally weakly typed because its return type depends on the runtime subclass implementation.
         Public APIs recover precise types with cast or wrapper functions.
         """
-        inputs: Iterable[Variable] = [x if isinstance(x, Variable) else Variable(x) for x in inputs]
+        inputs: list[Variable] = [
+            x if isinstance(x, Variable) else Variable(x) for x in inputs
+        ]
         xs = [input.data for input in inputs]
         ys = self.forward(*xs)
 
@@ -358,7 +364,7 @@ class Function(ABC):
         # processes for backprop
         if Config.enable_backprop:
             # maximum generation of inputs is the same as function's generation
-            self.generation = max(x.generation for x in inputs)
+            self.generation = max([x.generation for x in inputs])
             # make each output to memorize this as the parent
             for output in outputs:
                 output.set_creater(self)
@@ -366,7 +372,7 @@ class Function(ABC):
             self.inputs = inputs  # memorize input variable for backprop
             self.outputs = [
                 weakref.ref(output) for output in outputs
-                ]  # momorize output variable
+            ]  # momorize output variable
 
         if len(outputs) == 0:
             raise AssertionError("Expected code to be unreachable")

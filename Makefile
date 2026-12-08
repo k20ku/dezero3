@@ -1,16 +1,23 @@
-.PHONY: kernel lab test lint
-.DEFAULT_GOAL := help
+ .DEFAULT_GOAL := help
 
+.PHONY: kernel
 kernel: ## install ipython kernel
 	uv add --dev ipykernel
 	uv run --dev ipython kernel install --user --env VIRTUAL_ENV $(CURDIR)/.venv --name=dezero
 
+.PHONY: lab
 lab: ## jupyter lab
 	uv run --dev jupyter lab
 
+.PHONY: test
 test: ## test all
 	uv run --dev pytest
 
+.PHONY: fmt
+fmt: ## format codes
+	uv run --dev ruff format
+
+.PHONY: lint
 lint: ## lint
 	uv run --dev ruff check .
 

@@ -10,7 +10,9 @@ from typing import Any, SupportsIndex, overload, override
 
 import numpy as np
 
-from dezero.typing import NDArray, Shape, ShapeLike, ndarray, xp
+from dezero import backend
+from dezero.backends import cuda
+from dezero.typing import NDArray, Shape, ShapeLike, ndarray
 
 type VariableLike = Variable | ndarray
 
@@ -18,7 +20,7 @@ type VariableLike = Variable | ndarray
 class Config:
     enable_backprop = True
     detect_anomaly = False
-    default_dtype = xp.float32
+    default_dtype = np.float32  # == cp.float32
 
 
 # Helper
@@ -30,20 +32,21 @@ def asarray(x: Any, dtype=None) -> NDArray:
         NDArray which Variable can hold.
     Raises:
         ValueError: x contains infs or NaNs.
-        TypeError: x's dtype is not subtype of xp.number
+        TypeError: x's dtype is not subtype of np.number
     """
     if isinstance(x, Variable):
         x = x.data
     if (
         not Config.detect_anomaly
-        and isinstance(x, xp.ndarray)
+        and isinstance(x, ndarray)
         and (dtype is None or x.dtype == dtype)
         and x.dtype.kind in "fiucb"
     ):
         return x
+    xp = cuda.cupy if cuda.available and isinstance(x, cuda.cupy.ndarray) else np
     if dtype is None:
         dtype = (
-            x.dtype if isinstance(x, (xp.ndarray, xp.generic)) else Config.default_dtype
+            x.dtype if isinstance(x, (np.ndarray, np.generic)) else Config.default_dtype
         )
     try:
         if not Config.detect_anomaly:
@@ -52,9 +55,9 @@ def asarray(x: Any, dtype=None) -> NDArray:
             x: NDArray = xp.asarray_chkfinite(x)
     except ValueError:
         raise ValueError("array must not contain infs or NaNs")
-    if not xp.issubdtype(x.dtype, xp.number) and not xp.issubdtype(x.dtype, xp.bool):
+    if not np.issubdtype(x.dtype, np.number) and not np.issubdtype(x.dtype, np.bool):
         raise TypeError(
-            f"{x.dtype} is not allowed. Subclass of {xp.number} or {np.bool} allowed."
+            f"{x.dtype} is not allowed. Subclass of {np.number} or {np.bool} allowed."
         )
     return x.astype(dtype, copy=False)
 
@@ -135,6 +138,7 @@ class Variable:
         # Complexity should exist somewhere. Choose where.
         # Hence, choose here.
         if self.grad is None:
+            xp = backend.get_array_module(self.data)
             self.grad = Variable(xp.ones_like(self.data, dtype=Config.default_dtype))
         # graph contains only one Variable node
         # creator

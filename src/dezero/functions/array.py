@@ -1,6 +1,8 @@
 from collections.abc import Sequence
 from typing import overload
 
+import numpy as np
+
 from dezero.core import Config, Function, Variable
 from dezero.typing import NDArray, Shape, ShapeLike, xp
 
@@ -40,14 +42,14 @@ class Transpose(Function):
         self.axes = axes
 
     def forward(self, x):
-        y = xp.transpose(x, self.axes)
+        y = x.transpose(self.axes)
         return y
 
     def backward(self, gy):
         # transpose needs information on x.ndim. however
         if self.axes is None:
             return transpose(gy)
-        axes_inv = tuple(xp.argsort(self.axes))
+        axes_inv = tuple(np.argsort(self.axes))  # pyright: ignore[reportUnknownMemberType]
         gx = transpose(gy, axes=axes_inv)
         return gx
 

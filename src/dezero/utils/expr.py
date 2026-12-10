@@ -5,7 +5,7 @@ from collections.abc import Callable
 import sympy as sy
 
 import dezero.functions as F
-from dezero.core import Add, Div, Exp, Function, Mul, Neg, Pow, Square, Sub, Variable
+from dezero.core import Add, Div, Function, Mul, Neg, Pow, Sub, Variable
 
 logger = logging.getLogger(__name__)
 
@@ -39,8 +39,6 @@ class broadcast(sy.Function):
 
 FuncTable = dict[type[Function], Callable[..., sy.Expr]]
 SYMPY: FuncTable = {
-    Square: lambda f, x: x**2,
-    Exp: lambda f, x: sy.exp(x),
     # syecials
     Add: lambda f, x, y: x + y,
     Sub: lambda f, x, y: x - y,
@@ -48,6 +46,8 @@ SYMPY: FuncTable = {
     Div: lambda f, x, y: x / y,
     Neg: lambda f, x: -x,
     Pow: lambda f, x: x**f.c,
+    F.Square: lambda f, x: x**2,
+    F.Exp: lambda f, x: sy.exp(x),
     F.Sin: lambda f, x: sy.sin(x),
     F.Cos: lambda f, x: sy.cos(x),
     F.Reshape: lambda f, x: reshape(x, f.shape),

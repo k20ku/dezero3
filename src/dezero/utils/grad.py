@@ -3,7 +3,8 @@ from typing import Any, TypeVar
 
 import numpy as np
 
-from dezero.core import NDArray, Variable, as_variable, asarray, xp
+from dezero.core import Variable, as_variable, asarray
+from dezero.typing import NDArray
 
 Variable_T = TypeVar("Variable_T", bound=Variable)
 

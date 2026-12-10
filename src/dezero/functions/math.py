@@ -1,5 +1,5 @@
+from dezero import backend
 from dezero.core import Function, Variable
-from dezero.typing import xp
 
 __all__ = [
     "cos",
@@ -26,6 +26,7 @@ def square(x: Variable) -> Variable:
 
 class Exp(Function):
     def forward(self, x):
+        xp = backend.get_array_module(x)
         y = xp.exp(x)
         return y
 
@@ -41,6 +42,7 @@ def exp(x: Variable) -> Variable:
 
 class Sin(Function):
     def forward(self, x):
+        xp = backend.get_array_module(x)
         y = xp.sin(x)
         return y
 
@@ -55,6 +57,7 @@ def sin(x: Variable) -> Variable:
 
 class Cos(Function):
     def forward(self, x):
+        xp = backend.get_array_module(x)
         y = xp.cos(x)
         return y
 

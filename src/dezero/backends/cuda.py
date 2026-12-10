@@ -9,7 +9,6 @@ available = False
 # for `xp is dezero.backends.cuda.cupy` to always work
 cupy = object()
 
-
 # type NDArray = np.ndarray
 # ndarray = np.ndarray
 
@@ -27,6 +26,8 @@ else:
     except Exception as e:
         _resolution_error = e
         available = False
+
+        type NDArray = np.ndarray
 
         # Dummy classes for type hints when cupy is unavailable.
         # runtime: `cuda.ndarray` always exists. isinstance(x, cuda.ndarray) to be valid.

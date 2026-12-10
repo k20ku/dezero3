@@ -8,6 +8,8 @@ from dezero.nn.module import Module
 from .attrs import GraphAttrs
 from .graphviz import render as render_graph
 
+__all__ = ["render_module", "render_output"]
+
 render_output = render_graph
 
 

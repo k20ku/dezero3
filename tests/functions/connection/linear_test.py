@@ -1,12 +1,36 @@
+from functools import partial
+
 import numpy as np
 import pytest
 
 import dezero.functions as F
 from dezero.core import Variable
-from dezero.testing import gradient_check
+from dezero.testing import cleargrads, gradient_check
 
 SHAPES = [(1, 2, 3), (5, 2, 10), (30, 10, 3)]  # (N, in_size, out_size)
 IDS = ["tiny", "spiral l0", "spiral l1"]
+
+
+@pytest.mark.parametrize(
+    "x, W, b",
+    [
+        (np.random.randn(1, 2), np.random.randn(2, 2), None),
+        (np.random.randn(3, 2), np.random.randn(2, 2), np.random.randn(3, 2)),
+        (np.random.randn(3, 2), np.random.randn(2, 2), np.random.randn(2)),
+    ],
+    ids=["b is None", "b is not broadcasted", "b is broadcasted"],
+)
+def test_linear(x, W, b):
+    x = Variable(x)
+    W = Variable(W)
+    b = None if b is None else Variable(b)
+    gradient_check(partial(F.linear, W=W, b=b), x)
+    cleargrads(x, W, b)
+    gradient_check(partial(F.linear, x, b=b), W)
+    cleargrads(x, W, b)
+    if b:
+        gradient_check(partial(F.linear, x, W), b)
+        cleargrads(x, W, b)
 
 
 def _make(n, i, o, seed=0):
@@ -78,6 +102,7 @@ def test_linear_double_backward():
     r = x_data.sum(axis=1)
     expected_b = np.full(3, 2 * r.sum())
     expected_W = np.tile((2 * x_data.T @ r)[:, None], (1, 3))
+    assert b.grad is not None and W.grad is not None
     np.testing.assert_allclose(b.grad.data, expected_b, rtol=1e-8)
     np.testing.assert_allclose(W.grad.data, expected_W, rtol=1e-8)
 

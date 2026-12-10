@@ -3,7 +3,8 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from dezero.core import add, as_variables, asarray, exp, rdiv, square
+import dezero.functions as F
+from dezero.core import add, as_variables, asarray, rdiv
 from dezero.typing import NDArray
 from dezero.utils.grad import numerical_grad
 
@@ -11,10 +12,10 @@ from dezero.utils.grad import numerical_grad
 @pytest.mark.parametrize(
     argnames=("func", "x", "args", "want"),
     argvalues=[
-        (square, [-1.0, 0.0, 2.0], (), [-2.0, 0.0, 4.0]),
+        (F.square, [-1.0, 0.0, 2.0], (), [-2.0, 0.0, 4.0]),
         # y = exp(square(x)) -> dy/dx = exp(square(x))*2*x
         (
-            lambda x: exp(square(x)),
+            lambda x: F.exp(F.square(x)),
             [1.0, 2.0, -2.4],
             (),
             lambda x: np.exp(x**2) * 2 * x,

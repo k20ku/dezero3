@@ -9,6 +9,12 @@ from dezero.core import Variable, as_variable, asarray
 type CallableV = Callable[..., Variable]
 
 
+def cleargrads(*args: Variable | None):
+    for arg in args:
+        if arg:
+            arg.cleargrad()
+
+
 def gradient_check(
     f: CallableV,
     x: ndarray | Variable,

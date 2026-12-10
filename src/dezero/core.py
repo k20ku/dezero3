@@ -393,29 +393,6 @@ class Function(ABC):
     def backward(self, gy) -> Any: ...
 
 
-# Concrete Functions
-class Square(Function):
-    def forward(self, x):
-        y = x**2
-        return y
-
-    def backward(self, gy):
-        (x,) = self.inputs
-        gx = 2.0 * x * gy
-        return gx
-
-
-class Exp(Function):
-    def forward(self, x):
-        y = xp.exp(x)
-        return y
-
-    def backward(self, gy):
-        (x,) = self.inputs
-        gx = exp(x) * gy
-        return gx
-
-
 class Add(Function):
     def forward(self, x0, x1):
         self.x0_shape = x0.shape
@@ -508,14 +485,6 @@ class Pow(Function):
         (x,) = self.inputs
         c = self.c
         return c * x ** (c - 1) * gy
-
-
-def square(x: Variable) -> Variable:
-    return Square()(x)
-
-
-def exp(x: Variable) -> Variable:
-    return Exp()(x)
 
 
 def add(x0: Variable, x1: Any) -> Variable:

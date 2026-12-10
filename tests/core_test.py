@@ -1,9 +1,40 @@
-from typing import Any, Callable, cast
+from collections.abc import Callable
+from typing import Any, cast
 
 import numpy as np
 import pytest
 
-from dezero.core import Variable, add, as_variable, as_variables, exp, square, variable
+from dezero.core import Function, Variable, add, as_variable, as_variables, variable
+
+
+class Square(Function):
+    def forward(self, x):
+        y = x**2
+        return y
+
+    def backward(self, gy):
+        (x,) = self.inputs
+        gx = 2.0 * x * gy
+        return gx
+
+
+def square(x: Variable) -> Variable:
+    return Square()(x)
+
+
+class Exp(Function):
+    def forward(self, x):
+        y = np.exp(x)
+        return y
+
+    def backward(self, gy):
+        (x,) = self.inputs
+        gx = exp(x) * gy
+        return gx
+
+
+def exp(x: Variable) -> Variable:
+    return Exp()(x)
 
 
 class TestSquare:

@@ -1,4 +1,3 @@
-from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -9,12 +8,14 @@ from dezero import nn
 from dezero.optim import AdamW
 from dezero.optim.lr_scheduler import d2z_lr
 
+rng = np.random.default_rng(1958)
+
 
 class TwoLayerNet(nn.Module):
-    def __init__(self, hidden_size: int, out_size: int):
+    def __init__(self, in_size: int, hidden_size: int, out_size: int):
         super().__init__()
-        self.l1 = nn.Linear(hidden_size)
-        self.l2 = nn.Linear(out_size)
+        self.l1: nn.Module = nn.Linear(in_size, hidden_size)
+        self.l2: nn.Module = nn.Linear(hidden_size, out_size)
 
     def forward(self, x):
         y = F.sigmoid(self.l1(x))
@@ -23,8 +24,7 @@ class TwoLayerNet(nn.Module):
 
 
 def generate_dataset():
-    np.random.seed(0)
-    x = np.random.randn(100, 1)
+    x = rng.standard_normal((100, 1))
     y = np.sin(2 * np.pi * x) + np.random.rand(100, 1)
     return x, y
 
@@ -40,8 +40,8 @@ def train():
     max_iters = 10000
     hidden_size = 10
 
-    model = TwoLayerNet(hidden_size=hidden_size, out_size=1)
     x, y = generate_dataset()
+    model = TwoLayerNet(in_size=x.shape[1], hidden_size=hidden_size, out_size=1)
     opt = AdamW(model.params())
     losses = []
     for i in tqdm(range(max_iters), "learning two layers..."):
@@ -58,9 +58,9 @@ def train():
 
     plt.plot(range(max_iters), losses)
     plt.xscale("log")
-    path = Path.home() / "Downloads" / "loss.png"
-    plt.savefig(path)
-    print(path)
+    plt.title("Two Layer Net")
+    plt.xlabel("log iter")
+    plt.ylabel("loss")
     plt.show()
 
 

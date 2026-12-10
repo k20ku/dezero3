@@ -96,3 +96,11 @@ class Module(ABC):
     def cleargrads(self):
         for param in self.params():
             param.cleargrad()
+
+    def to_cpu(self):
+        for param in self.params():
+            param.to_cpu()
+
+    def to_gpu(self):
+        for param in self.params():
+            param.to_gpu()

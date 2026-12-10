@@ -2,7 +2,6 @@ from typing import cast
 
 from dezero import Parameter
 from dezero.optim.optimizer import Optimizer, ParamsT
-from dezero.typing import xp
 
 
 class AdamW(Optimizer):
@@ -23,6 +22,8 @@ class AdamW(Optimizer):
                 if param.grad is None:
                     continue
                 state = self.state[param]
+                # Decide the backend from the parameter itself, not a global xp.
+                xp = backend.get_array_module(param.data)
                 # Lazy init: only params that actually receive gradients.
                 if len(state) == 0:
                     state["step"] = 0

@@ -3,6 +3,7 @@ from typing import Any, TypeVar
 
 import numpy as np
 
+from dezero.backend import get_array_module
 from dezero.core import Variable, as_variable, asarray
 from dezero.typing import NDArray
 
@@ -213,7 +214,8 @@ def dn(
 
     gx = x.grad
     if gx is None:
-        gx = as_variable(xp.zeros_like(x.data))
+        xp = get_array_module(x.data)
+        gx = Variable(xp.zeros_like(x.data))
 
     gx.name = f"g^({n})x"
 

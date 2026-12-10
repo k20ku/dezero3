@@ -7,9 +7,8 @@ from dezero.core import (
     asarray,
     no_grad,
     using_config,
-    variable,
 )
-from dezero.typing import NDArray, Shape, ShapeLike, ndarray, xp
+from dezero.typing import NDArray, Shape, ShapeLike, ndarray
 
 __all__ = [
     "Function",
@@ -24,6 +23,4 @@ __all__ = [
     "ndarray",
     "no_grad",
     "using_config",
-    "variable",
-    "xp",
 ]

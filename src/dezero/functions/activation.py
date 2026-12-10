@@ -1,5 +1,6 @@
+from dezero.backend import get_array_module
 from dezero.core import Config, Function, Variable
-from dezero.typing import NDArray, xp
+from dezero.typing import NDArray
 
 __all__ = [
     "relu",
@@ -13,6 +14,7 @@ __all__ = [
 
 class Tanh(Function):
     def forward(self, x):
+        xp = get_array_module(x)
         y = xp.tanh(x)
         return y
 
@@ -29,6 +31,7 @@ def tanh(x: Variable) -> Variable:
 
 
 def sigmoid_array(x: NDArray) -> NDArray:
+    xp = get_array_module(x)
     return 1 / (1 + xp.exp(-x))
 
 
@@ -52,6 +55,7 @@ def sigmoid(x) -> Variable:
 
 class ReLU(Function):
     def forward(self, x):
+        xp = get_array_module(x)
         y = xp.maximum(x, 0.0)
         return y
 
@@ -71,9 +75,10 @@ class Softmax(Function):
         self.axis = axis
 
     def forward(self, x: NDArray):
+        xp = get_array_module(x)
         y = x - x.max(axis=self.axis, keepdims=True)
         xp.exp(y, out=y)
-        y /= xp.sum(y, axis=self.axis, keepdims=True)
+        y /= y.sum(axis=self.axis, keepdims=True)
         return y
 
     def backward(self, gy: Variable):

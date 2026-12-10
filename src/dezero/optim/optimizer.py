@@ -10,7 +10,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable
 from typing import Any, Self, cast
 
-import dezero
+import dezero.typing
 
 type Args = tuple[Any, ...]
 type Kwargs = dict[str, Any]
@@ -231,7 +231,7 @@ class Optimizer(ABC):
         # Remap state to use order indices as keys
         packed_state = {
             param_mappings[id(k)]: {
-                name: (v.copy() if isinstance(v, dezero.ndarray) else v)
+                name: (v.copy() if isinstance(v, dezero.typing.ndarray) else v)
                 for name, v in st.items()
             }
             for k, st in self.state.items()
@@ -281,7 +281,7 @@ class Optimizer(ABC):
         for idx, st in state_dict["state"].items():
             p = id_to_param[idx]
             self.state[p] = {
-                k: (v.copy() if isinstance(v, dezero.ndarray) else v)
+                k: (v.copy() if isinstance(v, dezero.typing.ndarray) else v)
                 for k, v in st.items()
             }
         self.param_groups = new_groups

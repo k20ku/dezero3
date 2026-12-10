@@ -1,7 +1,8 @@
 import numpy as np
 
+from dezero.backend import get_array_module
 from dezero.core import Function, Variable
-from dezero.typing import NDArray, xp
+from dezero.typing import NDArray
 
 from .activation import softmax
 from .array import broadcast_to, sum_to
@@ -45,7 +46,7 @@ def logsumexp_array(x: NDArray, axis: int | None = 1) -> NDArray:
         m = \max(\bold{x}) \
         y = m + \log(\sum\exp(\bold{x}-m))
     """
-    # xp = backend.get_array_module(x)
+    xp = get_array_module(x)
     m = x.max(axis=axis, keepdims=True)
     x = x - m
     xp.exp(x, out=x)  # > eps
@@ -74,7 +75,8 @@ class SoftmaxCrossEntropy(Function):
         gy *= 1 / N
         y = softmax(x)
         # convert to one-hot
-        t_onehot = np.eye(C, dtype=t.dtype)[t.data]
+        xp = get_array_module(x)
+        t_onehot = xp.eye(C, dtype=t.dtype)[t.data]
         y = (y - t_onehot) * gy
         return y
 

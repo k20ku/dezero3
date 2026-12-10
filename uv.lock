@@ -649,7 +649,7 @@ wheels = [
 
 [[package]]
 name = "dezero3-k20ku"
-version = "0.2.3"
+version = "0.2.3.dev1"
 source = { editable = "." }
 dependencies = [
     { name = "cupy-cuda13x" },

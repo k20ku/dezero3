@@ -3,8 +3,9 @@ from typing import overload
 
 import numpy as np
 
+from dezero.backend import get_array_module
 from dezero.core import Config, Function, Variable
-from dezero.typing import NDArray, Shape, ShapeLike, xp
+from dezero.typing import NDArray, Shape, ShapeLike
 
 __all__ = [
     "broadcast_to",
@@ -24,7 +25,7 @@ class Reshape(Function):
 
     def forward(self, x):
         self.x_shape = x.shape
-        y = xp.reshape(x, self.shape)
+        y = x.reshape(self.shape)
         return y
 
     def backward(self, gy):
@@ -109,7 +110,7 @@ class Sum(Function):
 
     def forward(self, x: NDArray):
         self.x_shape = x.shape
-        y = xp.sum(x, axis=self.axis, keepdims=self.keepdims)
+        y = x.sum(axis=self.axis, keepdims=self.keepdims)
         return y
 
     def backward(self, gy: Variable):
@@ -130,6 +131,7 @@ class BroadcastTo(Function):
 
     def forward(self, x: NDArray):
         self.x_shape = x.shape
+        xp = get_array_module(x)
         y = xp.broadcast_to(x, self.shape)
         return y
 
@@ -187,7 +189,7 @@ def sum_to(x: NDArray | Variable, shape: Shape) -> Variable:
 
 
 class MatMul(Function):
-    def forward(self, x: NDArray, W):
+    def forward(self, x: NDArray, W: NDArray):
         y = x.dot(W)
         return y
 
@@ -226,6 +228,7 @@ class GetItemGrad(Function):
         self.in_shape = in_shape
 
     def forward(self, gy):
+        xp = get_array_module(gy)
         gx = xp.zeros(self.in_shape, dtype=Config.default_dtype)
         xp.add.at(gx, self.slices, gy)
         return gx

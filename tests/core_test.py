@@ -4,7 +4,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from dezero.core import Function, Variable, add, as_variable, as_variables, variable
+from dezero.core import Function, Variable, add, as_variable, as_variables
 
 
 class Square(Function):
@@ -45,7 +45,7 @@ class TestSquare:
         ],
     )
     def test_forward(self, x, expected, assert_func):
-        x = variable(x)
+        x = Variable(x)
         y = square(x)
         assert_func(y.data, expected)
 
@@ -116,7 +116,7 @@ class TestExp:
         ],
     )
     def test_backward(self, x, expected, assert_func):
-        x = variable(x)
+        x = Variable(x)
         y = exp(x)
         y.backward()
         assert x.grad is not None

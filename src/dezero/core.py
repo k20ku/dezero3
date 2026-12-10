@@ -12,6 +12,7 @@ import numpy as np
 
 from dezero import backend
 from dezero.backends import cuda
+from dezero.cuda import to_cpu, to_gpu
 from dezero.typing import NDArray, Shape, ShapeLike, ndarray
 
 type VariableLike = Variable | ndarray
@@ -23,8 +24,15 @@ class Config:
     default_dtype = np.float32  # == cp.float32
 
 
+def _infer_dtype(x: Any):
+    # Keep the dtype of existing arrays/scalars, otherwise use the default.
+    if isinstance(x, (*ndarray, np.generic)):
+        return x.dtype
+    return Config.default_dtype
+
+
 # Helper
-def asarray(x: Any, dtype=None) -> NDArray:
+def asarray(x: Any, dtype=None, xp=None) -> NDArray:
     """
     Args:
         x: A value tranformed into NDArray. This does not create new NDArray if x is NDArray or Variable
@@ -36,6 +44,7 @@ def asarray(x: Any, dtype=None) -> NDArray:
     """
     if isinstance(x, Variable):
         x = x.data
+    # Fast path: already a valid array of the requested dtype.
     if (
         not Config.detect_anomaly
         and isinstance(x, ndarray)
@@ -43,21 +52,21 @@ def asarray(x: Any, dtype=None) -> NDArray:
         and x.dtype.kind in "fiucb"
     ):
         return x
-    xp = cuda.cupy if cuda.available and isinstance(x, cuda.cupy.ndarray) else np
+    if xp is None:
+        xp = cuda.cupy if cuda.available and isinstance(x, cuda.cupy.ndarray) else np
     if dtype is None:
-        dtype = (
-            x.dtype if isinstance(x, (np.ndarray, np.generic)) else Config.default_dtype
-        )
-    try:
-        if not Config.detect_anomaly:
-            x: NDArray = xp.asarray(x)
-        else:
-            x: NDArray = xp.asarray_chkfinite(x)
-    except ValueError:
-        raise ValueError("array must not contain infs or NaNs")
-    if not np.issubdtype(x.dtype, np.number) and not np.issubdtype(x.dtype, np.bool):
+        dtype = _infer_dtype(x)
+    if Config.detect_anomaly:
+        try:
+            x = xp.asarray_chkfinite(x)
+        except ValueError:
+            raise ValueError("array must not contain infs or NaNs") from None
+    else:
+        x = xp.asarray(x)
+    # "fiucb" = float, int, uint, complex, bool (same set as the fast path).
+    if x.dtype.kind not in "fiucb":
         raise TypeError(
-            f"{x.dtype} is not allowed. Subclass of {np.number} or {np.bool} allowed."
+            f"{x.dtype} is not allowed. Only numeric or bool dtypes are allowed."
         )
     return x.astype(dtype, copy=False)
 
@@ -122,8 +131,8 @@ class Variable:
     # calls not the operator overriden by the NDArray but Variable.
     __array_priority__: int = 200
 
-    def __init__(self, data: Any, name: str | None = None, dtype=None):
-        self.data: NDArray = asarray(data, dtype=dtype)
+    def __init__(self, data: Any, name: str | None = None, dtype=None, xp=None):
+        self.data: NDArray = asarray(data, dtype=dtype, xp=xp)
         self.grad: Variable | None = None
         self.creator: Function | None = None
         self.generation: int = 0
@@ -233,7 +242,18 @@ class Variable:
     data={data_repr},
     grad={grad_repr},
     {fields_str}
+    backend={backend.get_array_module(self.data).__name__}
 }}"""
+
+    def to_cpu(self):
+        self.data = to_cpu(self.data)
+        if self.grad:
+            self.grad.data = to_cpu(self.grad.data)
+
+    def to_gpu(self):
+        self.data = to_gpu(self.data)
+        if self.grad:
+            self.grad.data = to_gpu(self.grad.data)
 
     def __add__(self, other: Any):
         return add(self, other)
@@ -305,8 +325,29 @@ class Variable:
         return F.sum(self, axis, keepdims)
 
 
-def variable(x: Any, name=None, dtype=None) -> Variable:
-    return Variable(x, name, dtype)
+def as_variable_like(x1: Any, ref: Variable) -> Variable:
+    """Convert ``x1`` to a Variable on the same device as ``ref``.
+
+    Used by binary operators so that a Python constant is created directly
+    as a NumPy or CuPy array matching ``ref`` (no CPU-then-transfer step).
+
+    Args:
+        x1: Value to convert (scalar, list, array, or Variable).
+        ref: Reference Variable that decides NumPy or CuPy.
+
+    Returns:
+        ``x1`` unchanged if it is already a Variable, otherwise a new
+        Variable on the same device as ``ref``.
+
+    Example:
+        >>> ref = Variable(np.array([1.0, 2.0]))
+        >>> type(as_variable_like(3, ref=ref).data).__name__
+        'numpy.ndarray'
+    """
+    if isinstance(x1, Variable):
+        return x1
+    xp = cuda.cupy if cuda.available and isinstance(ref.data, cuda.cupy.ndarray) else np
+    return Variable(x1, xp=xp)
 
 
 def as_variable(obj: Any, name: str | None = None, dtype=None) -> Variable:
@@ -398,7 +439,7 @@ class Function(ABC):
 
 
 class Add(Function):
-    def forward(self, x0, x1):
+    def forward(self, x0: NDArray, x1: NDArray):
         self.x0_shape = x0.shape
         self.x1_shape = x1.shape
         y = x0 + x1
@@ -492,10 +533,12 @@ class Pow(Function):
 
 
 def add(x0: Variable, x1: Any) -> Variable:
+    x1 = as_variable_like(x1, ref=x0)
     return Add()(x0, x1)
 
 
 def sub(x0: Variable, x1: Any) -> Variable:
+    x1 = as_variable_like(x1, ref=x0)
     return Sub()(x0, x1)
 
 
@@ -503,10 +546,12 @@ def rsub(x0: Variable, x1: Any) -> Variable:
     """
     rsub(x, y) = y - x
     """
+    x1 = as_variable_like(x1, ref=x0)
     return Sub()(x1, x0)
 
 
 def mul(x0: Variable, x1: Any) -> Variable:
+    x1 = as_variable_like(x1, ref=x0)
     return Mul()(x0, x1)
 
 
@@ -515,10 +560,12 @@ def neg(x: Variable) -> Variable:
 
 
 def div(x0: Variable, x1: Any) -> Variable:
+    x1 = as_variable_like(x1, ref=x0)
     return Div()(x0, x1)
 
 
 def rdiv(x0: Variable, x1: Any) -> Variable:
+    x1 = as_variable_like(x1, ref=x0)
     return Div()(x1, x0)
 
 

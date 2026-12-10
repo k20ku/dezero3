@@ -1,11 +1,13 @@
+import numpy as np
+
 import dezero.functions as F
 from dezero.core import Parameter, Variable
-from dezero.typing import NDArray, xp
+from dezero.typing import NDArray
 
 from .module import Module
 
 
-def init_w(in_size: int, out_size: int, dtype=xp.float32):
+def init_w(in_size: int, out_size: int, dtype=np.float32):
     """Initializes the weight parameter with LeCun normal initialization.
 
     Weights are drawn from a normal distribution scaled by
@@ -16,10 +18,10 @@ def init_w(in_size: int, out_size: int, dtype=xp.float32):
     """
     In, Out = in_size, out_size
     # https://cseweb.ucsd.edu/classes/wi08/cse253/Handouts/lecun-98b.pdf
-    weight = xp.sqrt(
+    weight = np.sqrt(
         1 / In, dtype=dtype
     )  # assign dtype=self.dtype since np.sqrt returns default np.float64
-    W_data = weight * xp.random.randn(In, Out).astype(dtype)
+    W_data = weight * np.random.randn(In, Out).astype(dtype)
     return W_data
 
 
@@ -29,7 +31,7 @@ class Linear(Module):
         in_size: int,
         out_size: int,
         nobias: bool = False,
-        dtype=xp.float32,
+        dtype=np.float32,
         name: str | None = None,
     ):
         """Initializes the linear Module.
@@ -54,7 +56,7 @@ class Linear(Module):
             None
             if nobias
             else Parameter(
-                xp.zeros(out_size, dtype=dtype),
+                np.zeros(out_size, dtype=dtype),
                 name=f"b_{_layer_name_}",
             )
         )

@@ -3,10 +3,12 @@ from typing import Any, SupportsIndex, TypeAlias
 
 import numpy as np
 
+import dezero.backends.cuda
+
 xp = np
 
-type NDArray = xp.ndarray
-ndarray: TypeAlias = xp.ndarray
+type NDArray = dezero.backends.NDArray
+ndarray = dezero.backends.ndarray
 
 Shape: TypeAlias = tuple[int, ...]
 AnyShape: TypeAlias = tuple[Any, ...]

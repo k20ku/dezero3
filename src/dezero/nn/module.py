@@ -3,7 +3,8 @@ from abc import ABC
 from collections.abc import Generator, Sequence
 from typing import Any, override
 
-from dezero.core import Parameter, Variable, VariableLike, as_variables
+from dezero.core import Parameter, Variable, VariableLike, as_variable
+from dezero.typing import NDArray
 
 
 class Module(ABC):
@@ -18,12 +19,21 @@ class Module(ABC):
         outputs: Weak references to the output variables of the last call.
     """
 
-    inputs: tuple[weakref.ReferenceType[Variable], ...]
-    outputs: tuple[weakref.ReferenceType[Variable], ...]
+    inputs: list[weakref.ReferenceType[Variable]]
+    outputs: list[weakref.ReferenceType[Variable]]
 
     def __init__(self):
         """Initializes the registry of parameter and sub-layer names."""
-        self._params: set[str] = set()
+        self._params: dict[str, Parameter] = {}
+        self._modules: dict[str, Module] = {}
+        # name -> array that is not trained but must follow the device
+        # (e.g. running mean of BatchNorm). Like torch's `_buffers`.
+        self._buffers: dict[str, NDArray] = {}
+
+    def register_buffer(self, name: str, array: NDArray) -> None:
+        """Registers a non-trainable array that moves with to_cpu/to_gpu."""
+        self._buffers[name] = array
+        super().__setattr__(name, array)
 
     @override
     def __setattr__(self, name: str, value: Any, /) -> None:
@@ -34,8 +44,10 @@ class Module(ABC):
             value: Value to assign. If it is a ``Parameter`` or a ``Module``,
                 its name is recorded so that ``params`` can find it later.
         """
-        if isinstance(value, (Parameter, Module)):
-            self._params.add(name)
+        if isinstance(value, Parameter):
+            self._params[name] = value
+        elif isinstance(value, Module):
+            self._modules[name] = value
         super().__setattr__(name, value)
 
     def __call__(self, *inputs: VariableLike):
@@ -54,13 +66,13 @@ class Module(ABC):
         Raises:
             AssertionError: If ``forward`` returned no outputs.
         """
-        inputs = tuple(as_variables(*inputs))
+        inputs = [as_variable(input) for input in inputs]
         ys = self.forward(*inputs)
         if not isinstance(ys, Sequence):
             ys = (ys,)
-        outputs: tuple[Variable, ...] = tuple(as_variables(*ys))
-        self.inputs = tuple(weakref.ref(input) for input in inputs)
-        self.outputs = tuple(weakref.ref(output) for output in outputs)
+        outputs: list[Variable] = [as_variable(y) for y in ys]
+        self.inputs = [weakref.ref(input) for input in inputs]
+        self.outputs = [weakref.ref(output) for output in outputs]
         if len(outputs) == 0:
             raise AssertionError("Expected code to be unreachable")
 
@@ -78,6 +90,11 @@ class Module(ABC):
             The output variable(s) of the layer.
         """
 
+    def _iter_modules(self) -> Generator["Module"]:
+        yield self
+        for m in self._modules.values():
+            yield from m._iter_modules()
+
     def params(self) -> Generator[Parameter]:
         """Yields all parameters of this layer, including those of sub-layers.
 
@@ -85,13 +102,11 @@ class Module(ABC):
             Each ``Parameter`` owned by this layer or, recursively, by any
             child ``Module``.
         """
-        for name in self._params:
-            obj = self.__dict__[name]
 
-            if isinstance(obj, Module):
-                yield from obj.params()
-            else:
-                yield obj
+        # Own parameters first, then those of child modules (registration order).
+        yield from self._params.values()
+        for module in self._modules.values():
+            yield from module.params()
 
     def cleargrads(self):
         for param in self.params():

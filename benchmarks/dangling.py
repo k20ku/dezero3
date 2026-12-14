@@ -6,7 +6,8 @@ import numpy as np
 import scipy
 import scipy.special
 
-from dezero.core import Variable, no_grad, square
+from dezero.core import Variable, no_grad
+from dezero.functions import square
 
 
 def bench():

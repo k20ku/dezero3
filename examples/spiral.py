@@ -5,6 +5,8 @@ import numpy as np
 from tqdm import tqdm
 
 import dezero
+import dezero.backend
+import dezero.cuda
 import dezero.datasets
 import dezero.functions as F
 import dezero.nn as nn
@@ -17,14 +19,15 @@ hidden_size = 10
 lr = 1e-2
 
 
-def train():
-    x, t = dezero.datasets.get_spiral(train=True)
+def train(xp=np):
+    x, t = dezero.datasets.get_spiral(train=True, xp=xp)
     activation = F.silu
-    np.random.seed(2014)
+    xp.random.seed(2014)
     model = nn.MLP(
         in_size=x.shape[1],
         fc_output_sizes=(hidden_size, hidden_size, 3),
         activation=activation,
+        xp=xp,
     )
     opt = dezero.optim.AdamW(model.params(), lr=lr)
 
@@ -59,7 +62,10 @@ def train():
 
 
 if __name__ == "__main__":
-    avg_losses = train()
+    xp = np
+    if dezero.cuda.available:
+        xp = dezero.cuda.cupy
+    avg_losses = train(xp=xp)
     plt.plot(range(max_epoch), avg_losses)
     plt.xlabel("epoch")
     plt.ylabel("average loss in epoch")

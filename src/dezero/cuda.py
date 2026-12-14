@@ -5,6 +5,7 @@ import numpy as np
 from dezero.backends import cuda
 
 available = cuda.available
+cupy = cuda.cupy
 
 
 def to_cpu(x: Any) -> np.ndarray:

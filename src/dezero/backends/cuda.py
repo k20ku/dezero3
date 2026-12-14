@@ -15,6 +15,7 @@ cupy = object()
 if TYPE_CHECKING:
     type NDArray = np.ndarray
     ndarray = (np.ndarray,)
+    cupy = np
 else:
     try:
         import cupy as cp

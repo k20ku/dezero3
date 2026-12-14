@@ -66,7 +66,7 @@ def asarray(x: Any, dtype=None, xp=None) -> NDArray:
     else:
         arr = xp.asarray(x)
     # "fiucb" = float, int, uint, complex, bool (same set as the fast path).
-    if x.dtype.kind not in "fiucb":
+    if arr.dtype.kind not in "fiucb":
         raise TypeError(
             f"{arr.dtype} is not allowed. Only numeric or bool dtypes are allowed."
         )

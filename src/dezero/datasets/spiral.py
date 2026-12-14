@@ -17,9 +17,11 @@ def get_spiral(train=True, xp=np) -> tuple[NDArray, NDArray]:
         for i in range(num_data):
             rate = i / num_data
             radius = 1.0 * rate
-            theta = j * 4.0 + 4.0 * rate + xp.random.randn() * 0.2
+            theta = j * 4.0 + 4.0 * rate + xp.random.randn(dtype=np.float32) * 0.2
             ix = num_data * j + i
-            x[ix] = xp.array([radius * xp.sin(theta), radius * xp.cos(theta)]).flatten()
+            x[ix] = xp.array(
+                [radius * xp.sin(theta), radius * xp.cos(theta)], dtype=np.float32
+            ).flatten()
             t[ix] = j
     # Shuffle
     indices = xp.random.permutation(num_data * num_class)

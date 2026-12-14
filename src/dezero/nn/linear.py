@@ -37,6 +37,7 @@ class Linear(Module):
             data=self._init_weight(),
             name=f"W_{layer_name}",
         )
+        self.xp = xp
         if not nobias:
             self.b: Parameter = Parameter(
                 xp.zeros(out_size, dtype=dtype),

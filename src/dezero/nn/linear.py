@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 
 import dezero.functions as F
@@ -35,7 +37,7 @@ class Linear(Module):
             data=self._init_weight(),
             name=f"W_{layer_name}",
         )
-        if nobias:
+        if not nobias:
             self.b: Parameter = Parameter(
                 xp.zeros(out_size, dtype=dtype),
                 name=f"b_{layer_name}",
@@ -55,9 +57,8 @@ class Linear(Module):
         xp = self.xp
         In, Out = self.in_size, self.out_size
         # https://cseweb.ucsd.edu/classes/wi08/cse253/Handouts/lecun-98b.pdf
-        weight = xp.sqrt(
-            1 / In, dtype=self.dtype
-        )  # assign dtype=self.dtype since np.sqrt returns default np.float64
+        weight = math.sqrt(1 / In)
+        # assign dtype=self.dtype since np.sqrt returns default np.float64
         W_data = weight * xp.random.randn(In, Out).astype(self.dtype)
         return W_data
 

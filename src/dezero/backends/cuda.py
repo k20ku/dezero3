@@ -27,6 +27,8 @@ else:
 
         if cp.cuda.runtime.getDeviceCount() < 1:
             raise RuntimeError("no CUDA device found")
+        # Fail early if the cuBLAS library of this cupy build is not loadable.
+        cp.cuda.cublas.getVersion  # raises ImportError if libcublas is missing
         cupy = cp
         available = True
         ndarray = cp.ndarray

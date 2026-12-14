@@ -13,7 +13,7 @@ import numpy as np
 from dezero import backend
 from dezero.backends import cuda
 from dezero.cuda import to_cpu, to_gpu
-from dezero.typing import NDArray, Shape, ShapeLike, ndarray
+from dezero.typing import NDArray, Shape, ShapeLike
 
 type VariableLike = Variable | NDArray
 
@@ -24,9 +24,9 @@ class Config:
     default_dtype = np.float32  # == cp.float32
 
 
-def _infer_dtype(x: Any):
+def _infer_dtype(x: Any) -> Any:
     # Keep the dtype of existing arrays/scalars, otherwise use the default.
-    if isinstance(x, (*ndarray, np.generic)):
+    if isinstance(x, (cuda.ndarray, np.ndarray, np.generic)):
         return x.dtype
     return Config.default_dtype
 
@@ -47,28 +47,30 @@ def asarray(x: Any, dtype=None, xp=None) -> NDArray:
     # Fast path: already a valid array of the requested dtype.
     if (
         not Config.detect_anomaly
-        and isinstance(x, ndarray)
+        and isinstance(x, (np.ndarray, cuda.ndarray))
         and (dtype is None or x.dtype == dtype)
         and x.dtype.kind in "fiucb"
     ):
         return x
     if xp is None:
-        xp = cuda.cupy if cuda.available and isinstance(x, cuda.cupy.ndarray) else np
+        xp = backend.get_array_module(x)
     if dtype is None:
         dtype = _infer_dtype(x)
+
+    arr: Any
     if Config.detect_anomaly:
         try:
-            x = xp.asarray_chkfinite(x)
+            arr = xp.asarray_chkfinite(x)
         except ValueError:
             raise ValueError("array must not contain infs or NaNs") from None
     else:
-        x = xp.asarray(x)
+        arr = xp.asarray(x)
     # "fiucb" = float, int, uint, complex, bool (same set as the fast path).
     if x.dtype.kind not in "fiucb":
         raise TypeError(
-            f"{x.dtype} is not allowed. Only numeric or bool dtypes are allowed."
+            f"{arr.dtype} is not allowed. Only numeric or bool dtypes are allowed."
         )
-    return x.astype(dtype, copy=False)
+    return arr.astype(dtype, copy=False)  # type: ignore[no-any-return]
 
 
 def to_str(obj) -> str:

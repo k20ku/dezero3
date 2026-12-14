@@ -8,16 +8,20 @@ import numpy as np
 
 available = False
 
-# for `xp is dezero.backends.cuda.cupy` to always work
-cupy = object()
-
-type NDArray = np.ndarray
-ndarray = (np.ndarray,)
-
 if TYPE_CHECKING:
-    type NDArray = np.ndarray
-    ndarray = (np.ndarray,)
+    import cupy
+
+    type NDArray = np.ndarray | cupy.ndarray
+    ndarray = cupy.ndarray
+    Device = cupy.cuda.Device
+    available: bool
+    _resolution_error: Exception | None
 else:
+    available = False
+    _resolution_error = None
+    # for `xp is dezero.backends.cuda.cupy` to always work
+    cupy = object()
+
     try:
         import cupy as cp
 
@@ -25,31 +29,19 @@ else:
             raise RuntimeError("no CUDA device found")
         cupy = cp
         available = True
+        ndarray = cp.ndarray
+        Device = cp.cuda.Device
         type NDArray = np.ndarray | cp.ndarray
-        ndarray = (np.ndarray, cp.ndarray)
     except Exception as e:
         _resolution_error = e
-        available = False
+        type NDArray = np.ndarray
 
-        # Dummy classes for type hints when cupy is unavailable.
-        # runtime: `cuda.ndarray` always exists. isinstance(x, cuda.ndarray) to be valid.
+        # Dummy classes so that `isinstance(x, cuda.ndarray)` is always valid.
         class Device:
             pass
 
         class ndarray:
-            @property
-            def shape(self) -> tuple[int, ...]:
-                pass
-
-            @property
-            def device(self) -> "Device":
-                pass
-
-            def get(self) -> np.ndarray:
-                pass
-
-            def set(self, arr: np.ndarray) -> None:
-                pass
+            pass
 
 
 def check_cuda_available():

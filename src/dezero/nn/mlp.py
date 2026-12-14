@@ -1,5 +1,7 @@
 from collections.abc import Callable
 
+import numpy
+
 import dezero.functions as F
 from dezero.core import Variable, VariableLike
 from dezero.nn.linear import Linear
@@ -28,6 +30,7 @@ class MLP(Module):
         in_size: int,
         fc_output_sizes: Sizes,
         activation: Callable[..., Variable] = F.sigmoid,
+        xp=numpy,
     ):
         """Initializes the MLP.
 
@@ -44,8 +47,8 @@ class MLP(Module):
         # Chain layers: each layer's input size is the previous layer's output size
         prev_size = in_size
         for i, out_size in enumerate(fc_output_sizes):
-            layer = Linear(prev_size, out_size, name=f"l{i}")
-            setattr(self, f"l{i}", layer)
+            layer = Linear(prev_size, out_size, name=f"layer{i}", xp=xp)
+            setattr(self, f"layer{i}", layer)
             self.layers.append(layer)
             prev_size = out_size
 

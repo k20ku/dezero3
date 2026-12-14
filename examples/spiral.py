@@ -5,10 +5,10 @@ import numpy as np
 from tqdm import tqdm
 
 import dezero
+import dezero.datasets
 import dezero.functions as F
 import dezero.nn as nn
 import dezero.optim
-import dezero.datasets
 
 # hyperparam
 max_epoch = 600

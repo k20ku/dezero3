@@ -1,7 +1,8 @@
 from typing import cast
 
-from dezero.backend import get_array_module
+import dezero.backend
 from dezero.core import Parameter
+from dezero.typing import NDArray
 
 from .optimizer import Optimizer, ParamsT
 
@@ -20,7 +21,7 @@ class Momentum(Optimizer):
                 grad = param.grad
                 state = self.state[param]
                 # Decide the backend from the parameter itself, not a global xp.
-                xp = get_array_module(param.data)
+                xp = dezero.backend.get_array_module(param.data)
                 if len(state) == 0:
                     state["step"] = 0
                     state["v"] = xp.zeros_like(param.data)
@@ -30,7 +31,7 @@ class Momentum(Optimizer):
                 lr: float = group["lr"]
                 m: float = group["momentum"]
 
-                v: xp.ndarray = state["v"]
+                v: NDArray = state["v"]
                 v *= m
                 v -= lr * grad.data
                 state["v"] = v

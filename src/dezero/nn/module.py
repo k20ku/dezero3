@@ -1,10 +1,18 @@
 import weakref
 from abc import ABC
-from collections.abc import Generator, Sequence
+from collections.abc import Generator
 from typing import Any, override
 
 from dezero.core import Parameter, Variable, VariableLike, as_variable
-from dezero.typing import NDArray
+
+
+def _remove_from(name, *dicts_or_sets):
+    for d in dicts_or_sets:
+        if name in d:
+            if isinstance(d, dict):
+                del d[name]
+            else:
+                d.discard(name)
 
 
 class Module(ABC):
@@ -21,19 +29,13 @@ class Module(ABC):
 
     inputs: list[weakref.ReferenceType[Variable]]
     outputs: list[weakref.ReferenceType[Variable]]
+    _params: dict[str, Parameter | None]
+    _modules: dict[str, "Module | None"]
 
     def __init__(self):
         """Initializes the registry of parameter and sub-layer names."""
-        self._params: dict[str, Parameter] = {}
-        self._modules: dict[str, Module] = {}
-        # name -> array that is not trained but must follow the device
-        # (e.g. running mean of BatchNorm). Like torch's `_buffers`.
-        self._buffers: dict[str, NDArray] = {}
-
-    def register_buffer(self, name: str, array: NDArray) -> None:
-        """Registers a non-trainable array that moves with to_cpu/to_gpu."""
-        self._buffers[name] = array
-        super().__setattr__(name, array)
+        super().__setattr__("_params", dict[str, Parameter | None]())
+        super().__setattr__("_modules", dict[str, Parameter | None]())
 
     @override
     def __setattr__(self, name: str, value: Any, /) -> None:
@@ -44,11 +46,72 @@ class Module(ABC):
             value: Value to assign. If it is a ``Parameter`` or a ``Module``,
                 its name is recorded so that ``params`` can find it later.
         """
+        _params = self.__dict__.get("_params")  # None if "_params" not exists
         if isinstance(value, Parameter):
+            if _params is None:
+                raise AttributeError(
+                    "cannot assign parameters before Module.__init__ call"
+                )
+            _remove_from(name, self.__dict__, self._modules)
+            self.register_parameter(name, value)
+        elif _params is not None and name in _params:
+            if value is not None:
+                raise TypeError(
+                    f"cannot assign '{type(value).__name__}' as parameter '{name}'."
+                )
+            self.register_parameter(name, value)
+        else:
+            _modules = self.__dict__.get("_modules")  # None if "_params" not exists
+            if isinstance(value, Module):
+                if _modules is None:
+                    raise AttributeError(
+                        "cannot assign modules before Module.__init__ call"
+                    )
+                _remove_from(name, self.__dict__, self._params)
+                self.register_module(name, value)
+            elif _params is not None and name in _params:
+                if value is not None:
+                    raise TypeError(
+                        f"cannot assign '{type(value).__name__}' as module '{name}'."
+                    )
+                self.register_module(name, value)
+            else:
+                super().__setattr__(name, value)
+
+    def __getattr__(self, name: str, /) -> Any:
+        if "_params" in self.__dict__:
+            _params = self.__dict__["_params"]
+            if name in _params:
+                return _params[name]
+        elif "_modules" in self.__dict__:
+            _modules = self.__dict__["_modules"]
+            if name in _modules:
+                return _modules[name]
+        raise AttributeError(f"'{type(self).__name__}' has no attribute name '{name}'.")
+
+    def register_parameter(self, name: str, value: Parameter | None):
+        if "_params" not in self.__dict__:
+            raise AttributeError(
+                "cannot assign parameter before Module.__init__() call"
+            )
+        elif hasattr(self, name) and name not in self._params:
+            raise KeyError(f"attribute '{name}' already exists.")
+
+        if value is None:
+            self._params[name] = None
+        else:
             self._params[name] = value
-        elif isinstance(value, Module):
+
+    def register_module(self, name: str, value: "Module | None"):
+        if "_modules" not in self.__dict__:
+            raise AttributeError("cannot assign modules before Module.__init__() call")
+        elif hasattr(self, name) and name not in self._modules:
+            raise KeyError(f"attribute '{name}' already exists.")
+
+        if value is None:
+            self._modules[name] = None
+        else:
             self._modules[name] = value
-        super().__setattr__(name, value)
 
     def __call__(self, *inputs: VariableLike):
         """Applies the layer to the given inputs.
@@ -66,9 +129,9 @@ class Module(ABC):
         Raises:
             AssertionError: If ``forward`` returned no outputs.
         """
-        inputs = [as_variable(input) for input in inputs]
+        inputs: list[Variable] = [as_variable(input) for input in inputs]
         ys = self.forward(*inputs)
-        if not isinstance(ys, Sequence):
+        if not isinstance(ys, tuple):
             ys = (ys,)
         outputs: list[Variable] = [as_variable(y) for y in ys]
         self.inputs = [weakref.ref(input) for input in inputs]
@@ -76,7 +139,7 @@ class Module(ABC):
         if len(outputs) == 0:
             raise AssertionError("Expected code to be unreachable")
 
-        return outputs if len(outputs) > 1 else outputs[0]
+        return tuple(outputs) if len(outputs) > 1 else outputs[0]
 
     def forward(self, *inputs: VariableLike) -> Any:
         """Defines the forward computation of the layer.
@@ -90,10 +153,11 @@ class Module(ABC):
             The output variable(s) of the layer.
         """
 
-    def _iter_modules(self) -> Generator["Module"]:
+    def modules(self) -> Generator["Module"]:
         yield self
         for m in self._modules.values():
-            yield from m._iter_modules()
+            if m is not None:
+                yield from m.modules()
 
     def params(self) -> Generator[Parameter]:
         """Yields all parameters of this layer, including those of sub-layers.
@@ -104,9 +168,12 @@ class Module(ABC):
         """
 
         # Own parameters first, then those of child modules (registration order).
-        yield from self._params.values()
+        for param in self._params.values():
+            if param is not None:
+                yield param
         for module in self._modules.values():
-            yield from module.params()
+            if module is not None:
+                yield from module.params()
 
     def cleargrads(self):
         for param in self.params():

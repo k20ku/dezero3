@@ -15,7 +15,7 @@ from dezero.backends import cuda
 from dezero.cuda import to_cpu, to_gpu
 from dezero.typing import NDArray, Shape, ShapeLike, ndarray
 
-type VariableLike = Variable | ndarray
+type VariableLike = Variable | NDArray
 
 
 class Config:

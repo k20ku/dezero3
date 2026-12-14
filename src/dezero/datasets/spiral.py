@@ -1,5 +1,7 @@
 import numpy as np
 
+__all__ = ["get_spiral"]
+
 
 def get_spiral(train=True) -> tuple[np.ndarray, np.ndarray]:
     seed = 1984 if train else 2020

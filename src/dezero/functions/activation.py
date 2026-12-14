@@ -31,8 +31,18 @@ def tanh(x: Variable) -> Variable:
 
 
 def sigmoid_array(x: NDArray) -> NDArray:
+    r"""
+    - `x >= 0`: `1 / (1 + exp(-x))`
+    - `x < 0`: `exp(x) / (1 + exp(x))`
+    """
     xp = get_array_module(x)
-    return 1 / (1 + xp.exp(-x))
+    z = xp.abs(x)
+    xp.negative(z, out=z)
+    xp.exp(z, out=z)
+    y = xp.where(x >= 0, 1.0, z)
+    z += 1
+    y /= z
+    return y
 
 
 class Sigmoid(Function):

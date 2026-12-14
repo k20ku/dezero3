@@ -7,24 +7,6 @@ from dezero.typing import NDArray
 from .module import Module
 
 
-def init_w(in_size: int, out_size: int, dtype=np.float32, xp=np):
-    """Initializes the weight parameter with LeCun normal initialization.
-
-    Weights are drawn from a normal distribution scaled by
-    ``sqrt(1 / in_size)``.
-
-    Reference:
-        LeCun, Y., Bottou, L., Orr, G. B., & Müller, K. R. (2002). Efficient backprop. In Neural networks: Tricks of the trade (pp. 9-50). Berlin, Heidelberg: Springer Berlin Heidelberg.
-    """
-    In, Out = in_size, out_size
-    # https://cseweb.ucsd.edu/classes/wi08/cse253/Handouts/lecun-98b.pdf
-    weight = xp.sqrt(
-        1 / In, dtype=dtype
-    )  # assign dtype=self.dtype since np.sqrt returns default np.float64
-    W_data = weight * xp.random.randn(In, Out).astype(dtype)
-    return W_data
-
-
 class Linear(Module):
     def __init__(
         self,
@@ -50,7 +32,7 @@ class Linear(Module):
         self.name = name
         layer_name = "" if name is None else name
         self.w: Parameter = Parameter(
-            data=init_w(self.in_size, self.out_size, dtype=self.dtype),
+            data=self._init_weight(),
             name=f"W_{layer_name}",
         )
         if nobias:
@@ -60,6 +42,24 @@ class Linear(Module):
             )
         else:
             self.register_parameter("b", None)
+
+    def _init_weight(self):
+        """Initializes the weight parameter with LeCun normal initialization.
+
+        Weights are drawn from a normal distribution scaled by
+        ``sqrt(1 / in_size)``.
+
+        Reference:
+            LeCun, Y., Bottou, L., Orr, G. B., & Müller, K. R. (2002). Efficient backprop. In Neural networks: Tricks of the trade (pp. 9-50). Berlin, Heidelberg: Springer Berlin Heidelberg.
+        """
+        xp = self.xp
+        In, Out = self.in_size, self.out_size
+        # https://cseweb.ucsd.edu/classes/wi08/cse253/Handouts/lecun-98b.pdf
+        weight = xp.sqrt(
+            1 / In, dtype=self.dtype
+        )  # assign dtype=self.dtype since np.sqrt returns default np.float64
+        W_data = weight * xp.random.randn(In, Out).astype(self.dtype)
+        return W_data
 
     def forward(self, x: Variable | NDArray):
         """Computes the affine transformation of the input.

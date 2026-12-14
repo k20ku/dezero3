@@ -34,10 +34,9 @@ class Linear(Module):
         self.name = name
         layer_name = "" if name is None else name
         self.w: Parameter = Parameter(
-            data=self._init_weight(),
+            data=self._init_weight(xp=xp),
             name=f"W_{layer_name}",
         )
-        self.xp = xp
         if not nobias:
             self.b: Parameter = Parameter(
                 xp.zeros(out_size, dtype=dtype),
@@ -46,7 +45,7 @@ class Linear(Module):
         else:
             self.register_parameter("b", None)
 
-    def _init_weight(self):
+    def _init_weight(self, xp):
         """Initializes the weight parameter with LeCun normal initialization.
 
         Weights are drawn from a normal distribution scaled by
@@ -55,7 +54,6 @@ class Linear(Module):
         Reference:
             LeCun, Y., Bottou, L., Orr, G. B., & Müller, K. R. (2002). Efficient backprop. In Neural networks: Tricks of the trade (pp. 9-50). Berlin, Heidelberg: Springer Berlin Heidelberg.
         """
-        xp = self.xp
         In, Out = self.in_size, self.out_size
         # https://cseweb.ucsd.edu/classes/wi08/cse253/Handouts/lecun-98b.pdf
         weight = math.sqrt(1 / In)

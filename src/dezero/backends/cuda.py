@@ -15,11 +15,12 @@ cupy = object()
 if TYPE_CHECKING:
     type NDArray = np.ndarray
     ndarray = (np.ndarray,)
-    cupy = np
 else:
     try:
         import cupy as cp
 
+        if cp.cuda.runtime.getDeviceCount() < 1:
+            raise RuntimeError("no CUDA device found")
         cupy = cp
         available = True
         type NDArray = np.ndarray | cp.ndarray

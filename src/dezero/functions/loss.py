@@ -59,12 +59,13 @@ def logsumexp_array(x: NDArray, axis: int | None = 1) -> NDArray:
 
 class SoftmaxCrossEntropy(Function):
     def forward(self, x: NDArray, t: NDArray):  # type: ignore[override]
+        xp = get_array_module(x)
         N = x.shape[0]
         # log(sum(exp(x)))
         t = t.ravel()
         log_sm = logsumexp_array(x, axis=1)
         log_p = x - log_sm
-        log_p = log_p[np.arange(N), t]
+        log_p = log_p[xp.arange(N), t]
         y = -log_p.sum() / np.float32(N)
         return y
 
@@ -76,7 +77,7 @@ class SoftmaxCrossEntropy(Function):
         y = softmax(x)
         # convert to one-hot
         xp = get_array_module(x)
-        t_onehot = xp.eye(C, dtype=t.dtype)[t.data]
+        t_onehot = xp.eye(C, dtype=y.dtype)[t.data]
         y = (y - t_onehot) * gy
         return y
 

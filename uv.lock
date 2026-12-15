@@ -6,6 +6,10 @@ resolution-markers = [
     "python_full_version == '3.14.*'",
     "python_full_version < '3.14'",
 ]
+conflicts = [[
+    { package = "dezero3-k20ku", extra = "cuda12" },
+    { package = "dezero3-k20ku", extra = "cuda13" },
+]]
 
 [[package]]
 name = "anyio"

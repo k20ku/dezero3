@@ -21,6 +21,10 @@ fmt: ## format codes
 lint: ## lint
 	uv run --dev ruff check .
 
+.PNONY: sync
+sync: ## sync .venv
+	uv sync --extra cuda13
+
 .PHONY: help 
 help: ## Show options
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \

@@ -37,6 +37,12 @@ dev = [
 cuda12 = ["cupy-cuda12x"]
 cuda13 = ["cupy-cuda13x"]
 
+[tool.uv]
+# Both extras provide the same `cupy` module, so they are mutually exclusive
+conflicts = [
+    [{ extra = "cuda12" }, { extra = "cuda13" }],
+]
+
 [build-system]
 requires = ["uv_build >= 0.11.7, <0.12.0"]
 build-backend = "uv_build"
@@ -50,6 +56,13 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 # https://docs.pytest.org/en/latest/explanation/goodpractices.html#choosing-a-test-layout
 addopts = ["--import-mode=importlib"]
+
+[tool.pyright]
+# Resolve imports from the project's .venv (including the cupy extra)
+venvPath = "."
+venv = ".venv"
+# Make `import dezero` resolvable from src/ layout
+extraPaths = ["src"]
 
 [tool.mypy]
 # https://dev.to/zim95/chapter-3-using-pytest-mypy-and-flake8-for-testing-30cl

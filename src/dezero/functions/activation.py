@@ -99,7 +99,7 @@ class Softmax(Function):
         return gx
 
 
-def softmax(x, axis=1):
+def softmax(x, axis=1) -> Variable:
     return Softmax(axis=axis)(x)
 
 

@@ -9,8 +9,8 @@ kernel: ## install ipython kernel
 lab: ## jupyter lab
 	uv run --dev jupyter lab
 
-.PHONY: test
-test: ## test all
+.PHONY: tests
+tests: ## test all
 	uv run --dev pytest
 
 .PHONY: fmt

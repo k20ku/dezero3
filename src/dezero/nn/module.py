@@ -83,7 +83,7 @@ class Module(ABC):
             _params = self.__dict__["_params"]
             if name in _params:
                 return _params[name]
-        elif "_modules" in self.__dict__:
+        if "_modules" in self.__dict__:
             _modules = self.__dict__["_modules"]
             if name in _modules:
                 return _modules[name]
@@ -174,6 +174,26 @@ class Module(ABC):
         for module in self._modules.values():
             if module is not None:
                 yield from module.params()
+
+    def named_params(self, prefix: str = "") -> Generator[tuple[str, Parameter]]:
+        """Yields all parameters of this layer, including those of sub-layers with its name.
+
+        The returned pairs are (hierarchical_name, parameter) s.
+
+        Yields:
+            Each ``Parameter`` owned by this layer or, recursively, by any
+            child ``Module``.
+        """
+
+        # Own parameters first, then those of child modules (registration order).
+        for name, param in self._params.items():
+            if param is not None:
+                yield (prefix + "/" + name if prefix else name), param
+        for name, module in self._modules.items():
+            if module is not None:
+                yield from module.named_params(
+                    prefix=prefix + "/" + name if prefix else name
+                )
 
     def cleargrads(self):
         for param in self.params():

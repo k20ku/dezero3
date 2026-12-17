@@ -17,7 +17,6 @@ class Linear(Module):
         nobias: bool = False,
         dtype=np.float32,
         name: str | None = None,
-        xp=np,
     ):
         """Initializes the linear Module.
 
@@ -34,18 +33,18 @@ class Linear(Module):
         self.name = name
         layer_name = "" if name is None else name
         self.w: Parameter = Parameter(
-            data=self._init_weight(xp=xp),
-            name=f"W_{layer_name}",
+            data=self._init_weight(),
+            name=f"{layer_name}/W",
         )
         if not nobias:
             self.b: Parameter = Parameter(
-                xp.zeros(out_size, dtype=dtype),
-                name=f"b_{layer_name}",
+                np.zeros(out_size, dtype=dtype),
+                name=f"{layer_name}/b",
             )
         else:
             self.register_parameter("b", None)
 
-    def _init_weight(self, xp):
+    def _init_weight(self):
         """Initializes the weight parameter with LeCun normal initialization.
 
         Weights are drawn from a normal distribution scaled by
@@ -58,7 +57,7 @@ class Linear(Module):
         # https://cseweb.ucsd.edu/classes/wi08/cse253/Handouts/lecun-98b.pdf
         weight = math.sqrt(1 / In)
         # assign dtype=self.dtype since np.sqrt returns default np.float64
-        W_data = weight * xp.random.randn(In, Out).astype(self.dtype)
+        W_data = weight * np.random.randn(In, Out).astype(self.dtype)
         return W_data
 
     def forward(self, x: Variable | NDArray):
